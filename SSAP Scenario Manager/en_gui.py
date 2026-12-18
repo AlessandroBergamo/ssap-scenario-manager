@@ -371,8 +371,8 @@ EN.update({
 EN.update({
     'mappa ridisegnata dai dati SSAP':
         'map redrawn from SSAP data',
-    'Ultima mappa calcolata da SSAP (fsmap_final.tmp), con la stessa scala e gli stessi colori':
-        'Last map computed by SSAP (fsmap_final.tmp), with the same scale and colours',
+    'Ultima mappa calcolata da SSAP (fsmap_final.tmp), con la scala e i colori di SSAP, schiariti':
+        'Last map computed by SSAP (fsmap_final.tmp), with the SSAP scale and colours, lightened',
     'mappe ΔFs rispetto al riferimento (cap. 5)':
         'ΔFS maps with respect to the reference (ch. 5)',
     'Differenza cella per cella fra le mappe dello stesso tipo, quantile e griglia':
@@ -387,4 +387,66 @@ EN.update({
         'Local FS map (SSAP data)',
     '{tipo}, {metodo}, quantile {q}':
         '{tipo}, {metodo}, quantile {q}',
+})
+
+# scala delle mappe ΔFs: comune / adattata / entrambe, aggiunte 2026-11-16
+EN.update({
+    'scala ΔFs:':
+        'ΔFS scale:',
+    'comune a tutte le mappe':
+        'common to all maps',
+    'adattata a ogni mappa':
+        'fitted to each map',
+    'entrambe':
+        'both',
+    'Comune: stessi colori = stessa differenza in tutti gli scenari, per confrontarli. Adattata: ogni mappa ha la sua scala (±98° percentile), per vedere le differenze minori. Entrambe: due mappe per scenario.':
+        'Common: same colours = same difference in all scenarios, to compare them. Fitted: each map has its own scale (±98th percentile), to see the smaller differences. Both: two maps per scenario.',
+})
+
+# mappa del Fs locale a curve iso-Fs, aggiunte 2026-11-16
+EN.update({
+    'Mappa del Fs locale a curve iso-Fs (scenario selezionato)':
+        'Local FS map with iso-FS contours (selected scenario)',
+    'mappa a curve iso-Fs':
+        'iso-FS contour map',
+    "Stessi dati (fsmap_final.tmp) disegnati a curve di livello iso-Fs con l'etichetta del valore (0,5; 0,8; 1; 1,2; 1,5; 2; 3; 5), su sfondo con i colori di SSAP schiariti":
+        'Same data (fsmap_final.tmp) drawn as labelled iso-FS contour lines (0.5; 0.8; 1; 1.2; 1.5; 2; 3; 5), on a background with lightened SSAP colours',
+})
+
+# mappa ΔFs filtrata per numero di campioni per cella (fsmap.tmp), aggiunte 2026-11-17
+EN.update({
+    "Per ogni scenario aggiunge una seconda mappa ΔFs che mostra solo le celle con almeno N campioni (valori registrati da SSAP in fsmap.tmp, circa il numero di superfici che attraversano la cella) in entrambe le mappe. Dove i campioni sono pochi il ΔFs è dominato dal rumore della ricerca casuale. La soglia N è una scelta dell'utente, non un valore di SSAP; la lettura di fsmap.tmp richiede alcuni secondi per scenario.":
+        "For each scenario adds a second ΔFS map showing only the cells with at least N samples (values recorded by SSAP in fsmap.tmp, roughly the number of surfaces crossing the cell) in both maps. Where samples are few, ΔFS is dominated by the noise of the random search. The threshold N is the user's choice, not an SSAP value; reading fsmap.tmp takes a few seconds per scenario.",
+    'aggiungi la mappa ΔFs con le sole celle con almeno':
+        'add the ΔFS map with only the cells with at least',
+    'campioni':
+        'samples',
+    'Differenza ΔFs locale, solo celle con almeno N campioni (scenario selezionato)':
+        'Local ΔFS difference, only cells with at least N samples (selected scenario)',
+})
+
+# campioni per cella nel Dettaglio scenario, aggiunte 2026-11-17
+EN.update({
+    'Campioni per cella della mappa (fsmap.tmp)':
+        'Samples per map cell (fsmap.tmp)',
+    'nessuna mappa del Fs locale':
+        'no local FS map',
+    'non ancora letti (pulsante «Leggi i campioni per cella»)':
+        'not read yet (button «Read samples per cell»)',
+    '{tot} valori; per cella: mediana {m}, 90° percentile {p}; celle con almeno {soglie} campioni: {quote}':
+        '{tot} values; per cell: median {m}, 90th percentile {p}; cells with at least {soglie} samples: {quote}',
+    'Leggi i campioni per cella':
+        'Read samples per cell',
+    'Legge fsmap.tmp dello scenario e conta i valori registrati da SSAP in ogni cella della mappa del Fs locale (alcuni secondi; poi restano in memoria). Serve a scegliere il numero minimo di campioni della mappa ΔFs filtrata.':
+        "Reads the scenario's fsmap.tmp and counts the values recorded by SSAP in each cell of the local FS map (a few seconds; then they stay in memory). Used to choose the minimum number of samples of the filtered ΔFS map.",
+})
+
+# decimali e approssimazione dei fattori di sicurezza, aggiunte 2026-11-29
+EN.update({
+    'Vale per i fattori di sicurezza calcolati da SSAP (Fs minimo LEM e SRM, Fs delle superfici e dei pali) nel report, nei grafici e nella tabella di riepilogo. Per approssimazione per difetto 0,96 diventa 0,9 con un decimale: il valore scritto non supera mai quello di SSAP. Le variazioni percentuali e i confronti con il Fs di riferimento usano sempre i valori di SSAP non approssimati. Le schede «Dettaglio scenario» e «Confronto parametri» mostrano i valori completi.':
+        'Applies to the safety factors computed by SSAP (minimum LEM and SRM FS, FS of the surfaces and of the piles) in the report, in the charts and in the summary table. Rounded down, 0.96 becomes 0.9 with one decimal: the written value never exceeds the SSAP value. Percentage changes and comparisons with the reference FS always use the unrounded SSAP values. The «Scenario details» and «Parameter comparison» tabs show the full values.',
+    'Fattori di sicurezza con':
+        'Safety factors with',
+    'decimali,':
+        'decimals,',
 })

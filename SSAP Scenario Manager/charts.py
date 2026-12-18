@@ -60,6 +60,13 @@ plt.rcParams.update({
 LINE_SCALE = 0.55
 
 
+def _fs(v) -> str:
+    """Fattore di sicurezza nelle etichette dei grafici: decimali e approssimazione scelti dall'utente
+    (compare.FS_FORMAT), punto decimale come negli altri numeri dei grafici."""
+    import compare as cmp
+    return cmp.fs_num(v, False)
+
+
 def _lw(v: float) -> float:
     return round(max(0.35, v * LINE_SCALE), 2)
 
@@ -144,14 +151,14 @@ def section_scenario(sc, path, title=None, reinf=True, zoom=False, loads=True):
             ax.plot(xs, ys, color=cmap(norm(s.fs)), lw=_lw(0.9), alpha=0.9, zorder=3)
         s0 = sc.slips[0]
         xs, ys = zip(*s0.points)
-        ax.plot(xs, ys, color="#c00000", lw=_lw(2.4), zorder=4, label=tr("Superficie Fs min = {fs}").format(fs=f"{s0.fs:.3f}"))
+        ax.plot(xs, ys, color="#c00000", lw=_lw(2.4), zorder=4, label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(s0.fs)}"))
         sm = cm.ScalarMappable(norm=norm, cmap=cmap)
         cb = fig.colorbar(sm, ax=ax, shrink=0.8, aspect=30, pad=0.01)
         cb.set_label(tr("Fs (10 superfici critiche)"))
     if sc.sup_min_srm and sc.slips and sc.sup_min_srm != sc.slips[0].points:
         xs, ys = zip(*sc.sup_min_srm)
         ax.plot(xs, ys, color="#6a1b9a", lw=_lw(1.5), ls=":", zorder=4,
-                label=tr("Superficie Fs min SRM") + ('' if sc.fs_srm is None else f' = {sc.fs_srm:.3f}'))
+                label=tr("Superficie Fs min SRM") + ('' if sc.fs_srm is None else f' = {_fs(sc.fs_srm)}'))
     _draw_piles(ax, sc)
     if reinf or zoom:
         _draw_anchors(ax, sc, labels=zoom or len(sc.anchors) <= 12)
@@ -413,7 +420,7 @@ def section_compare(scs, path):
             continue
         xs, ys = zip(*sc.slips[0].points)
         ax.plot(xs, ys, color=scen_color(i), lw=_lw(2.0), zorder=4,
-                label=f"{sc.label}  ({tr('Fs')} = {sc.fs_min:.3f})")
+                label=f"{sc.label}  ({tr('Fs')} = {_fs(sc.fs_min)})")
     _frame(ax, scs)
     ax.set_title(tr("Confronto superfici a Fs minimo"))
     _legend_out(fig, ax)
@@ -432,7 +439,7 @@ def fs_bars(scs, path, fs_design=None):
     b1 = ax.bar(x - (w / 2 if has_srm else 0), lem, w, color=[scen_color(i) for i in range(n)],
                 label=tr("Fs min (LEM)"))
     for r, v in zip(b1, lem):
-        ax.annotate(f"{v:.3f}", (r.get_x() + r.get_width() / 2, v), ha="center", va="bottom",
+        ax.annotate(_fs(v), (r.get_x() + r.get_width() / 2, v), ha="center", va="bottom",
                     fontsize=8, xytext=(0, 2), textcoords="offset points")
     if has_srm:
         srm = [sc.fs_srm or 0 for sc in scs]
@@ -440,7 +447,7 @@ def fs_bars(scs, path, fs_design=None):
                     hatch="//", edgecolor="white", label=tr("Fs min (SRM)"))
         for r, v in zip(b2, srm):
             if v:
-                ax.annotate(f"{v:.3f}", (r.get_x() + r.get_width() / 2, v), ha="center",
+                ax.annotate(_fs(v), (r.get_x() + r.get_width() / 2, v), ha="center",
                             va="bottom", fontsize=8, xytext=(0, 2), textcoords="offset points")
     if fs_design:
         ax.axhline(fs_design, color="#c00000", ls="--", lw=_lw(1.2), label=tr("Fs rif. deficit = {fs}").format(fs=f"{fs_design:.2f}"))
@@ -568,7 +575,7 @@ def fluid_map(sc, path, title=None):
     _draw_geometry(ax, sc)
     if sc.slips:
         px, py = zip(*sc.slips[0].points)
-        ax.plot(px, py, color="#c00000", lw=_lw(2.0), zorder=4, label=tr("Superficie Fs min = {fs}").format(fs=f"{sc.fs_min:.3f}"))
+        ax.plot(px, py, color="#c00000", lw=_lw(2.0), zorder=4, label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(sc.fs_min)}"))
     _draw_piles(ax, sc)
     _frame(ax, [sc])
     rows = np.where((g > 0).any(axis=1))[0]
@@ -591,8 +598,14 @@ _FSMAP_STOPS = {
 }
 
 
-def _fsmap_cmap(kind):
-    return colors.LinearSegmentedColormap.from_list(f"ssap_{kind}", _FSMAP_STOPS[kind])
+# Schiarimento della palette di SSAP nella mappa ridisegnata (0 = colori pieni di SSAP, 1 = bianco): stessi
+# colori nello stesso ordine e alla stessa scala, ma mescolati col bianco perché quelli pieni sono troppo carichi.
+FSMAP_LIGHTEN = 0.40
+
+
+def _fsmap_cmap(kind, lighten=0.0):
+    stops = [(v, tuple(c + (1.0 - c) * lighten for c in colors.to_rgb(col))) for v, col in _FSMAP_STOPS[kind]]
+    return colors.LinearSegmentedColormap.from_list(f"ssap_{kind}_{lighten:g}", stops)
 
 
 def _fsmap_filled(sc):
@@ -628,7 +641,7 @@ def fsmap_kind(sc):
 
 def fs_local_map(sc, path, title=None):
     """Mappa del Fs locale (o OSR) di SSAP ridisegnata da fsmap_final.tmp, con la scala e la palette di
-    SSAP (0.1..10), la curva Fs locale = 1, la geometria e le superfici a Fs minimo LEM e SRM."""
+    SSAP (0.1..10) schiarita (FSMAP_LIGHTEN), la curva Fs locale = 1, la geometria e le superfici a Fs minimo LEM e SRM."""
     import numpy as np
     if sc.fsmap_grid is None or not sc.fsmap_extent:
         raise ValueError(tr("lo scenario «{nome}» non ha i dati della mappa del Fs locale "
@@ -638,8 +651,8 @@ def fs_local_map(sc, path, title=None):
     xs, ys, ext = _fsmap_axes_extent(sc, g)
     z = np.ma.masked_less_equal(g, 0.0)
     fig, ax = _fig((9, 4.8))
-    im = ax.imshow(z, origin="lower", cmap=_fsmap_cmap(kind), vmin=FSMAP_RANGE[0], vmax=FSMAP_RANGE[1],
-                   interpolation="nearest", extent=ext, zorder=1, rasterized=True)
+    im = ax.imshow(z, origin="lower", cmap=_fsmap_cmap(kind, FSMAP_LIGHTEN), vmin=FSMAP_RANGE[0],
+                   vmax=FSMAP_RANGE[1], interpolation="nearest", extent=ext, zorder=1, rasterized=True)
     if z.count() and float(z.min()) < 1.0 < float(z.max()):
         ax.contour(xs, ys, np.where(g > 0, g, np.nan), levels=[1.0], colors="#5a0000", linewidths=0.6,
                    linestyles="--", zorder=2)
@@ -649,7 +662,7 @@ def fs_local_map(sc, path, title=None):
     if sc.slips:
         px, py = zip(*sc.slips[0].points)
         ax.plot(px, py, color="#00b7c7", lw=_lw(1.6), zorder=4,
-                label=tr("Superficie Fs min = {fs}").format(fs=f"{sc.fs_min:.3f}"))
+                label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(sc.fs_min)}"))
     if sc.sup_min_srm:
         px, py = zip(*sc.sup_min_srm)
         ax.plot(px, py, color="black", lw=_lw(1.0), ls=":", zorder=4, label=tr("Superficie Fs min SRM"))
@@ -669,14 +682,102 @@ def fs_local_map(sc, path, title=None):
     return _save(fig, path)
 
 
-def fsmap_delta_counts(sc, ref) -> dict:
+# Curve iso-Fs: livelli fissi (uguali in tutti gli scenari, quindi confrontabili); si disegnano quelli compresi
+# fra il minimo e il massimo della mappa. 10 = massimo della scala di SSAP (nessuna rottura), non si disegna.
+FSMAP_ISO_LEVELS = (0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0)
+
+
+def fs_local_contours(sc, path, title=None):
+    """Mappa del Fs locale (o OSR) di SSAP da fsmap_final.tmp disegnata a curve di livello iso-Fs (livelli
+    fissi FSMAP_ISO_LEVELS, con l'etichetta del valore), su uno sfondo con la palette di SSAP schiarita;
+    curva Fs locale = 1 in evidenza, geometria e superfici a Fs minimo LEM e SRM. Stessi dati di fs_local_map."""
+    import numpy as np
+    if sc.fsmap_grid is None or not sc.fsmap_extent:
+        raise ValueError(tr("lo scenario «{nome}» non ha i dati della mappa del Fs locale "
+                            "(fsmap_final.tmp)").format(nome=sc.label))
+    kind = fsmap_kind(sc)
+    g = _fsmap_filled(sc)
+    xs, ys, ext = _fsmap_axes_extent(sc, g)
+    z = np.ma.masked_less_equal(g, 0.0)
+    gn = np.where(g > 0, g, np.nan)
+    fig, ax = _fig((9, 4.8))
+    im = ax.imshow(z, origin="lower", cmap=_fsmap_cmap(kind), vmin=FSMAP_RANGE[0], vmax=FSMAP_RANGE[1],
+                   interpolation="nearest", extent=ext, zorder=1, rasterized=True, alpha=0.30)
+    lv = []
+    if z.count():
+        lo, hi = float(z.min()), float(z.max())
+        lv = [v for v in FSMAP_ISO_LEVELS if lo < v < hi]
+    one = tr("OSR locale = 1") if kind == "OSR" else tr("Fs locale = 1")
+    others = [v for v in lv if v != 1.0]
+    fmt = lambda v: f"{v:g}"   # noqa: E731  (punto decimale come negli altri grafici)
+    if others:
+        cs = ax.contour(xs, ys, gn, levels=others, colors="#333333", linewidths=0.7, zorder=2)
+        ax.clabel(cs, fmt=fmt, fontsize=6.5, inline=True, inline_spacing=2)
+        ax.plot([], [], color="#333333", lw=0.7,
+                label=(tr("curve iso-OSR") if kind == "OSR" else tr("curve iso-Fs")) + " ("
+                + "; ".join(fmt(v) for v in others) + ")")
+    if 1.0 in lv:
+        cs = ax.contour(xs, ys, gn, levels=[1.0], colors="#b00000", linewidths=1.4, zorder=3)
+        ax.clabel(cs, fmt=fmt, fontsize=7, inline=True, inline_spacing=2)
+        ax.plot([], [], color="#b00000", lw=1.4, label=one)
+    _draw_geometry(ax, sc)
+    if sc.slips:
+        px, py = zip(*sc.slips[0].points)
+        ax.plot(px, py, color="#00b7c7", lw=_lw(1.6), zorder=4,
+                label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(sc.fs_min)}"))
+    if sc.sup_min_srm:
+        px, py = zip(*sc.sup_min_srm)
+        ax.plot(px, py, color="black", lw=_lw(1.0), ls=":", zorder=4, label=tr("Superficie Fs min SRM"))
+    _frame(ax, [sc])
+    _fsmap_ylim(ax, g, ys, sc.fsmap_extent[3])
+    ax.grid(False)
+    cb = fig.colorbar(im, ax=ax, shrink=0.8, aspect=30, pad=0.01)
+    cb.set_label(tr("OSR locale") if kind == "OSR" else tr("Fs locale"))
+    for v in lv:
+        cb.ax.axhline(v, color="#b00000" if v == 1.0 else "#333333", lw=1.2 if v == 1.0 else 0.6)
+    sub = ", ".join(t for t in (sc.fsmap_method,
+                                tr("quantile {q}").format(q=sc.fsmap_quantile) if sc.fsmap_quantile else "") if t)
+    ax.set_title(title or (tr("Curve iso-Fs locale – {nome}") if kind == "FS" else tr("Curve iso-OSR locale – {nome}"))
+                 .format(nome=sc.label))
+    if sub:
+        ax.text(0.01, 0.98, sub, transform=ax.transAxes, ha="left", va="top", fontsize=7, color="#333333",
+                bbox=dict(fc="white", ec="none", alpha=0.75, pad=1.5), zorder=7)
+    _legend_out(fig, ax)
+    return _save(fig, path)
+
+
+FSMAP_MIN_SAMPLES = 30    # soglia predefinita dei campioni per cella della mappa ΔFs filtrata (scelta, non da SSAP)
+
+
+def fsmap_samples_why(sc, ref) -> str:
+    """Motivo per cui la mappa ΔFs filtrata non si può fare ("" se i campioni per cella di entrambe le mappe
+    sono disponibili). Legge fsmap.tmp alla prima chiamata (lento)."""
+    import ssap_parser as P
+    for s in (ref, sc):
+        if P.fsmap_sample_counts(s) is None:
+            return f"{s.label}: {s.fsmap_counts_why}"
+    return ""
+
+
+def _fsmap_sample_mask(sc, ref, min_samples):
+    """Celle con almeno min_samples campioni in entrambe le mappe (None se i conteggi non sono disponibili)."""
+    import ssap_parser as P
+    ca, cb = P.fsmap_sample_counts(sc), P.fsmap_sample_counts(ref)
+    if ca is None or cb is None:
+        return None
+    return (ca >= min_samples) & (cb >= min_samples)
+
+
+def fsmap_delta_counts(sc, ref, min_samples=None) -> dict:
     """Conteggio delle celle usate per la mappa ΔFs (sc − ref), per dichiarare il trattamento dei dati:
     compared: celle con valore in entrambe le mappe (dopo il riempimento);
     sat_any / sat_both: celle con Fs locale > 10 (limitato a 10) in almeno una / in entrambe le mappe
         (se in entrambe la differenza vale 0 per costruzione);
     filled: celle confrontate in cui almeno uno dei due valori e' stato stimato dal programma
         (cella vuota nella mappa di SSAP, riempita con la media delle celle vicine);
-    excluded: celle con valore in una sola delle due mappe."""
+    excluded: celle con valore in una sola delle due mappe;
+    few (solo se min_samples): celle confrontate con meno di min_samples campioni in almeno una mappa,
+        escluse dalla mappa filtrata (None se i campioni non sono disponibili)."""
     import numpy as np
     ra = np.asarray(sc.fsmap_grid, dtype=float)
     rb = np.asarray(ref.fsmap_grid, dtype=float)
@@ -684,14 +785,42 @@ def fsmap_delta_counts(sc, ref) -> dict:
     both = (a > 0) & (b > 0)
     sat_a, sat_b = (ra > FSMAP_RANGE[1]) & both, (rb > FSMAP_RANGE[1]) & both
     filled = both & ((ra <= 0) | (rb <= 0))
-    return {"compared": int(both.sum()), "sat_any": int((sat_a | sat_b).sum()),
-            "sat_both": int((sat_a & sat_b).sum()), "filled": int(filled.sum()),
-            "excluded": int(((a > 0) ^ (b > 0)).sum())}
+    out = {"compared": int(both.sum()), "sat_any": int((sat_a | sat_b).sum()),
+           "sat_both": int((sat_a & sat_b).sum()), "filled": int(filled.sum()),
+           "excluded": int(((a > 0) ^ (b > 0)).sum())}
+    if min_samples:
+        keep = _fsmap_sample_mask(sc, ref, min_samples)
+        out["few"] = None if keep is None else int((both & ~keep).sum())
+    return out
 
 
-def fs_local_delta(sc, ref, path, title=None):
+def fsmap_delta_limit(sc, ref) -> float:
+    """Scala «adattata» di una mappa ΔFs: ±(98° percentile di |ΔFs|), arrotondato a un valore tondo."""
+    import numpy as np
+    a, b = _fsmap_filled(sc), _fsmap_filled(ref)
+    both = (a > 0) & (b > 0)
+    vals = np.abs((a - b)[both])
+    p = float(np.percentile(vals, 98)) if vals.size else 0.0
+    return _nice_step(p) if p > 0 else 0.1
+
+
+def fsmap_delta_common_limit(scs, ref) -> float | None:
+    """Scala «comune» a tutte le mappe ΔFs confrontabili con il riferimento: la più ampia fra le scale
+    adattate, così che nessuna mappa resti saturata più che con la propria scala. None se non ce ne sono."""
+    import compare as cmp
+    lims = [fsmap_delta_limit(sc, ref) for sc in scs
+            if sc is not ref and sc.fsmap_grid is not None and not cmp.fsmap_mismatch(ref, sc)]
+    return max(lims) if lims else None
+
+
+def fs_local_delta(sc, ref, path, title=None, lim=None, common=False, min_samples=None):
     """Differenza cella per cella fra le mappe del Fs locale di sc e del riferimento (stessa griglia, tipo e
-    quantile: vedi compare.fsmap_mismatch). Rosso = Fs locale minore che nel riferimento."""
+    quantile: vedi compare.fsmap_mismatch). Rosso = Fs locale minore che nel riferimento.
+    lim: semiampiezza della scala dei colori (None = scala adattata a questa mappa, vedi fsmap_delta_limit,
+    calcolata sempre su tutte le celle, così la mappa filtrata ha gli stessi colori di quella completa);
+    common: True se lim è la scala comune a tutte le mappe del confronto (lo dichiara nel grafico);
+    min_samples: se indicato, solo le celle con almeno min_samples campioni (valori registrati da SSAP in
+    fsmap.tmp) in entrambe le mappe; le altre restano senza colore."""
     import numpy as np
     import compare as cmp
     why = cmp.fsmap_mismatch(ref, sc)
@@ -699,10 +828,20 @@ def fs_local_delta(sc, ref, path, title=None):
         raise ValueError(tr("mappe non confrontabili: {motivo}").format(motivo=why))
     a, b = _fsmap_filled(sc), _fsmap_filled(ref)
     both = (a > 0) & (b > 0)
+    n_all = int(both.sum())
+    if min_samples:
+        keep = _fsmap_sample_mask(sc, ref, min_samples)
+        if keep is None:
+            raise ValueError(tr("campioni per cella non disponibili ({motivo})").format(
+                motivo=fsmap_samples_why(sc, ref)))
+        if lim is None:
+            lim, common = fsmap_delta_limit(sc, ref), False
+        both = both & keep
     d = np.where(both, a - b, np.nan)
     xs, ys, ext = _fsmap_axes_extent(sc, a)
     vals = np.abs(d[both])
-    lim = _nice_step(float(np.percentile(vals, 98))) if vals.size and np.percentile(vals, 98) > 0 else 0.1
+    if lim is None:
+        lim, common = fsmap_delta_limit(sc, ref), False
     fig, ax = _fig((9, 4.8))
     im = ax.imshow(np.ma.masked_invalid(d), origin="lower", cmap="RdBu", vmin=-lim, vmax=lim,
                    interpolation="nearest", extent=ext, zorder=1, rasterized=True)
@@ -710,11 +849,11 @@ def fs_local_delta(sc, ref, path, title=None):
     if ref.slips:
         px, py = zip(*ref.slips[0].points)
         ax.plot(px, py, color="#444444", lw=_lw(1.3), ls="--", zorder=4,
-                label=tr("Superficie Fs min del riferimento = {fs}").format(fs=f"{ref.fs_min:.3f}"))
+                label=tr("Superficie Fs min del riferimento = {fs}").format(fs=f"{_fs(ref.fs_min)}"))
     if sc.slips:
         px, py = zip(*sc.slips[0].points)
         ax.plot(px, py, color="#c00000", lw=_lw(1.6), zorder=4,
-                label=tr("Superficie Fs min = {fs}").format(fs=f"{sc.fs_min:.3f}"))
+                label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(sc.fs_min)}"))
     _frame(ax, [sc, ref])
     _fsmap_ylim(ax, np.nan_to_num(d), ys, sc.fsmap_extent[3])
     ax.grid(False)
@@ -723,10 +862,20 @@ def fs_local_delta(sc, ref, path, title=None):
                  else tr("ΔOSR locale (scenario − riferimento)"))
     ax.set_title(title or tr("Differenza del Fs locale – {nome} rispetto a {rif}").format(nome=sc.label, rif=ref.label))
     if vals.size:
-        ax.text(0.01, 0.98, tr("mediana ΔFs = {m}; celle confrontate: {n}").format(
-            m=f"{float(np.median(d[both])):+.2f}", n=int(both.sum())),
-            transform=ax.transAxes, ha="left", va="top", fontsize=7, color="#333333",
-            bbox=dict(fc="white", ec="none", alpha=0.75, pad=1.5), zorder=7)
+        scale = (tr("scala ±{l}, comune a tutte le mappe") if common
+                 else tr("scala ±{l}, adattata a questa mappa")).format(l=f"{lim:g}")
+        box = tr("mediana ΔFs = {m}; celle confrontate: {n}").format(
+            m=f"{float(np.median(d[both])):+.2f}", n=int(both.sum()))
+        if min_samples:
+            box += "\n" + tr("solo celle con almeno {k} campioni in entrambe le mappe: {n} su {tot} ({p}%)").format(
+                k=min_samples, n=int(both.sum()), tot=n_all, p=f"{both.sum() / n_all * 100:.0f}" if n_all else "0")
+        ax.text(0.01, 0.98, box + "\n" + scale,
+                transform=ax.transAxes, ha="left", va="top", fontsize=7, color="#333333",
+                bbox=dict(fc="white", ec="none", alpha=0.75, pad=1.5), zorder=7)
+    elif min_samples:
+        ax.text(0.01, 0.98, tr("nessuna cella con almeno {k} campioni in entrambe le mappe").format(k=min_samples),
+                transform=ax.transAxes, ha="left", va="top", fontsize=7, color="#333333",
+                bbox=dict(fc="white", ec="none", alpha=0.75, pad=1.5), zorder=7)
     _legend_out(fig, ax)
     return _save(fig, path)
 
@@ -1161,7 +1310,7 @@ def change_matrix_chart(scs, ref, matrix, path):
             if on:
                 ax.scatter(j, i, s=70, marker="s", color=scen_color(i), zorder=3, linewidths=0)
     for i, sc in enumerate(scs):
-        txt = "rif." if sc is ref else ("–" if sc.fs_min is None else f"{sc.fs_min:.3f}")
+        txt = "rif." if sc is ref else ("–" if sc.fs_min is None else f"{_fs(sc.fs_min)}")
         ax.text(len(cats) - 0.5 + 0.25, i, tr(txt) if sc is ref else txt, va="center", ha="left", fontsize=8,
                 fontweight="bold" if sc is ref else "normal")
     ax.text(len(cats) - 0.5 + 0.25, -0.85, "Fs", va="center", ha="left", fontsize=8, fontweight="bold")
@@ -1442,7 +1591,7 @@ def surfaces_below(sc, path):
     if sc.slips:
         xs, ys = zip(*sc.slips[0].points)
         ax.plot(xs, ys, color="#7a0000", lw=_lw(2.2), zorder=4,
-                label=tr("Superficie Fs min = {fs}").format(fs=f"{sc.slips[0].fs:.3f}"))
+                label=tr("Superficie Fs min = {fs}").format(fs=f"{_fs(sc.slips[0].fs)}"))
     cb = fig.colorbar(lc, ax=ax, shrink=0.8, aspect=30, pad=0.01)
     cb.set_label("Fs")
     _frame(ax, [sc])

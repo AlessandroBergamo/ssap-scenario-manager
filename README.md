@@ -24,6 +24,19 @@ Serve **Python 3** installato su Windows. Fare doppio clic su
 solo le librerie necessarie (elencate in `requirements.txt`).
 Istruzioni complete nel manuale e in `SSAP Scenario Manager/LEGGIMI.md`.
 
+## Ultimo aggiornamento (dicembre 2026)
+
+- **Mappe ΔFs**: scala dei colori comune a tutte le mappe o adattata a ciascuna; spiegazione nel report
+  del quantile rappresentato e del rumore della ricerca casuale; mappa ΔFs filtrata con le sole celle che
+  hanno almeno N campioni in entrambe le mappe (N a scelta, predefinito 30).
+- **Mappa del Fs locale** anche a curve iso-Fs; colori di SSAP schiariti nella mappa ridisegnata.
+- **Campioni per cella** della mappa nella scheda *Dettaglio scenario*, per scegliere N.
+- **Decimali dei fattori di sicurezza** (da 1 a 4) arrotondati o approssimati per difetto, in report,
+  grafici e tabella di riepilogo.
+
+Il manuale utente non descrive ancora la mappa ΔFs filtrata e i decimali dei fattori di sicurezza:
+vedere `SSAP Scenario Manager/LEGGIMI.md`.
+
 ## Stato
 
 Prototipo inviato per revisione. Autore: Alessandro Bergamo.

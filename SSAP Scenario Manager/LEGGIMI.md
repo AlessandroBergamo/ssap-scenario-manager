@@ -38,7 +38,8 @@ Dati letti da ogni cartella:
 | `Fs_map_local_*.pdf` | mappe Fs locale (LEM, qFEM, p-qFEM, OSR) e Fs globale SRM |
 | `sup_min_SRM.tmp` | superficie critica SRM |
 | `fluid_map_local.pdf` | mappa delle pressioni dei fluidi prodotta da SSAP |
-| `fsmap_final.tmp` + `fsmap.gnuplot.plt` | dati dell'ultima mappa del Fs locale (o OSR) calcolata da SSAP: ridisegnata nelle schede e usata per le mappe ΔFs rispetto al riferimento (solo se il Fs LEM coincide con il report) |
+| `fsmap_final.tmp` + `fsmap.gnuplot.plt` | dati dell'ultima mappa del Fs locale (o OSR) calcolata da SSAP: ridisegnata nelle schede (a colori e, a scelta, a curve iso-Fs) e usata per le mappe ΔFs rispetto al riferimento (solo se il Fs LEM coincide con il report) |
+| `fsmap.tmp` | solo se è attiva la mappa ΔFs filtrata: numero di campioni (valori registrati da SSAP) per cella della mappa; usato solo se il minimo della 7ª colonna coincide con il Fs del report. File grande (300–400 MB, circa 5 s per scenario): i conteggi restano in una cache nella cartella temporanea di Windows (`ssap_scenario_manager_cache`), mai nelle cartelle degli scenari |
 | `fluidmap_final.tmp` + `fluidmap.gnuplot.plt` | dati della mappa delle pressioni dei fluidi (griglia Uo), ridisegnata dal programma |
 | `anomaly.log` | numero di anomalie di calcolo |
 | `fregs.tmp` | Fs e bilancio di resistenza di tutte le superfici generate (non solo le 10 del report); usato solo se il suo Fs minimo coincide con quello del report |
@@ -66,6 +67,14 @@ Dati letti da ogni cartella:
    confronto tra scenari, disegno su sezioni e modello), appendice con tabelle complete, nome del file, PDF.
 7. **Genera report**.
 
+**Decimali dei fattori di sicurezza**: *Opzioni e uscita → Contenuti del report → Fattori di sicurezza con
+[n] decimali*, da 1 a 4 (predefinito 3), arrotondati al valore più vicino oppure approssimati per difetto (il
+valore scritto non supera mai quello di SSAP: utile per controlli come Fs ≥ 1,1). Vale per i Fs calcolati da
+SSAP (minimo LEM e SRM, superfici, pali) nel report, nei grafici e nella tabella di riepilogo; le variazioni
+percentuali e i confronti usano i valori non approssimati, il Fs di riferimento dell'analisi deficit (un dato di
+input) resta con 2 decimali, e le schede *Dettaglio scenario* e *Confronto parametri* mostrano i valori
+completi. Il report lo dichiara in una nota sotto la tabella riassuntiva.
+
 **Lingua**: il menu *Lingua / Language / Idioma* nella barra in alto cambia la lingua dell'interfaccia
 (italiano/inglese/spagnolo) senza perdere gli scenari caricati. La lingua del report si sceglie a parte in
 *Opzioni e uscita → File di uscita → Lingua del report*: cambiandola si imposta anche il separatore
@@ -86,8 +95,8 @@ aggiungerla a `LANGS` in `i18n.py` (e ad `APP_SUBTITLE`/`REPORT_FILE` in `appinf
 2. Scenari analizzati, con l'immagine del modello del pendio (una per ogni combinazione di geometria, falda e interventi)
 3. Sintesi dei risultati: tabella riassuntiva (con il Fs di riferimento e l'esito Surplus/Deficit dell'analisi deficit di SSAP, che non è una verifica EC7/NTC2018: Manuale SSAP par. 2.9), frasi di sintesi automatiche, grafico Fs LEM/SRM, variazione % di Fs rispetto al riferimento, matrice dei dati di input modificati, superfici critiche sovrapposte, dispersione dei Fs, forze resistenti/agenti (FTR/FTA) e bilancio, dimensioni della massa instabile (peso, area, lunghezza, profondità), tutte le superfici generate da `fregs.tmp` (tabella e distribuzione cumulata dei Fs)
 4. Confronto dei dati di input: parametri di calcolo, parametri geotecnici per strato (differenze evidenziate), geometria, falda e gestione acquiferi (tabella, piezometriche a confronto se diverse), sovraccarichi in superficie, interventi di stabilizzazione (palificate, tiranti, reti, terre armate), elenco delle variazioni
-5. Confronto di dettaglio: Fs locale lungo la superficie, controllo della soluzione (ρ(x) > 1, linea di spinta fuori dalla massa, trazione E < 0; Manuale SSAP par. 2.10.2), mappe ΔFs locale rispetto al riferimento (stesso tipo di mappa, quantile e griglia; come leggerle: capitolo 6 del manuale utente), pressione dei pori U lungo la superficie critica (se U > 0), curve Hoek-Brown
-6. Schede dei singoli scenari: dati, sezione con le 10 superfici e gli interventi (più il dettaglio della zona degli interventi), discontinuità JRC, tabelle, sforzi di taglio, forze interconcio con linea di spinta e ρ(x), superfici con Fs inferiore al Fs di riferimento, mappa delle pressioni dei fluidi (ridisegnata e originale SSAP), palificate, tiranti, reti in aderenza, terre armate (geosintetici), sovraccarichi in superficie, mappa del Fs locale ridisegnata dai dati SSAP, mappe Fs di SSAP
+5. Confronto di dettaglio: Fs locale lungo la superficie, controllo della soluzione (ρ(x) > 1, linea di spinta fuori dalla massa, trazione E < 0; Manuale SSAP par. 2.10.2), mappe ΔFs locale rispetto al riferimento (stesso tipo di mappa, quantile e griglia; scala dei colori comune a tutte le mappe, adattata a ciascuna o entrambe, opzione «scala ΔFs»; a scelta anche la mappa filtrata con le sole celle che hanno almeno N campioni in entrambe le mappe, N = 30 predefinito, per ridurre il rumore della ricerca casuale; come leggerle: capitolo 6 del manuale utente), pressione dei pori U lungo la superficie critica (se U > 0), curve Hoek-Brown
+6. Schede dei singoli scenari: dati, sezione con le 10 superfici e gli interventi (più il dettaglio della zona degli interventi), discontinuità JRC, tabelle, sforzi di taglio, forze interconcio con linea di spinta e ρ(x), superfici con Fs inferiore al Fs di riferimento, mappa delle pressioni dei fluidi (ridisegnata e originale SSAP), palificate, tiranti, reti in aderenza, terre armate (geosintetici), sovraccarichi in superficie, mappa del Fs locale ridisegnata dai dati SSAP (e, a scelta, a curve di livello iso-Fs), mappe Fs di SSAP
 
 Nella sezione i tiranti sono disegnati dalla testa con l'inclinazione β verso l'interno del pendio
 (tratto sottile = libero, tratto spesso = cementato); le reti seguono la topografia fra X1 e X2.

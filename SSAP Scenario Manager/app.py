@@ -31,7 +31,7 @@ from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QIcon, QPixm
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog,
                                QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
-                               QDoubleSpinBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
+                               QDoubleSpinBox, QSpinBox, QPlainTextEdit, QProgressBar, QPushButton, QScrollArea, QSizePolicy,
                                QSplitter, QStyle, QTableWidget, QTableWidgetItem, QTabWidget,
                                QToolBar, QVBoxLayout, QWidget)
 
@@ -46,7 +46,7 @@ import i18n  # noqa: E402
 from i18n import LANGS, tr, tv  # noqa: E402
 
 _WINDOWS = []   # finestre aperte (la finestra ricreata al cambio lingua deve restare referenziata)
-SCENARIO_CHARTS = (4, 5, 6, 7, 9, 14, 15, 17, 18, 19)   # grafici della combo riferiti allo scenario selezionato
+SCENARIO_CHARTS = (4, 5, 6, 7, 9, 14, 15, 17, 18, 19, 20, 21)   # grafici della combo riferiti allo scenario selezionato
 
 import appinfo  # noqa: E402
 from appinfo import APP_NAME, APP_VERSION, PROJECT_EXT  # noqa: E402
@@ -94,6 +94,22 @@ def _surf_text(sc) -> str:
         t += "; " + tr("{k} con Fs < Fs rif.; bilancio min {b} kN/m").format(
             k=st["below"], b=cmp.num(st["balance_min"], 1, False))
     return t
+
+
+def _samples_text(sc) -> str:
+    """Campioni per cella della mappa del Fs locale (fsmap.tmp), per scegliere N della mappa ΔFs filtrata.
+    Usa solo i conteggi già letti o in cache: la lettura del file si fa con il pulsante del Dettaglio."""
+    import ssap_parser as P
+    if sc.fsmap_grid is None:
+        return tr("nessuna mappa del Fs locale")
+    c = sc.fsmap_counts if sc.fsmap_counts is not None else P.fsmap_sample_counts(sc, cached_only=True)
+    if c is None:
+        return sc.fsmap_counts_why or tr("non ancora letti (pulsante «Leggi i campioni per cella»)")
+    s = P.fsmap_counts_summary(c)
+    return tr("{tot} valori; per cella: mediana {m}, 90° percentile {p}; celle con almeno {soglie} campioni: "
+              "{quote}").format(
+        tot=str(s["total"]), m=f"{s['median']:.0f}", p=f"{s['p90']:.0f}",
+        soglie=" / ".join(str(n) for n in s["share"]), quote=" / ".join(f"{v:.0f}%" for v in s["share"].values()))
 
 
 def _forces_text(sc) -> str:
@@ -327,7 +343,9 @@ class MainWindow(QMainWindow):
                                  "Distribuzione dei Fs delle superfici in fregs.tmp",
                                  "Superfici con Fs inferiore al Fs rif. (scenario selezionato)",
                                  "Mappa del Fs locale ridisegnata (scenario selezionato)",
-                                 "Differenza ΔFs locale rispetto al riferimento (scenario selezionato)"]])
+                                 "Mappa del Fs locale a curve iso-Fs (scenario selezionato)",
+                                 "Differenza ΔFs locale rispetto al riferimento (scenario selezionato)",
+                                 "Differenza ΔFs locale, solo celle con almeno N campioni (scenario selezionato)"]])
         self.cmb_chart.currentIndexChanged.connect(lambda *_: self._update_chart())
         row.addWidget(self.cmb_chart)
         row.addStretch()
@@ -362,6 +380,15 @@ class MainWindow(QMainWindow):
         self.ed_note.textChanged.connect(self._note_edited)
         f.addRow(tr("Nota:"), self.ed_note)
         v.addLayout(f)
+        r = QHBoxLayout()
+        self.btn_samples = QPushButton(tr("Leggi i campioni per cella"))
+        self.btn_samples.setToolTip(tr("Legge fsmap.tmp dello scenario e conta i valori registrati da SSAP in ogni "
+                                       "cella della mappa del Fs locale (alcuni secondi; poi restano in memoria). "
+                                       "Serve a scegliere il numero minimo di campioni della mappa ΔFs filtrata."))
+        self.btn_samples.clicked.connect(self._read_samples)
+        r.addWidget(self.btn_samples)
+        r.addStretch()
+        v.addLayout(r)
         sp = QSplitter(Qt.Vertical)
         self.tbl_info = QTableWidget()
         self.tbl_info.verticalHeader().setVisible(False)
@@ -449,11 +476,36 @@ class MainWindow(QMainWindow):
             c = QCheckBox(tr(text))
             self.chk[key] = c
             gl.addWidget(c, k // 2, k % 2)
+        # decimali dei fattori di sicurezza (report, grafici e tabella di riepilogo)
+        r = QHBoxLayout()
+        r.addWidget(QLabel(tr("Fattori di sicurezza con")))
+        self.sp_fs_dec = QSpinBox()
+        self.sp_fs_dec.setRange(1, 4)
+        self.sp_fs_dec.setValue(cmp.FS_DECIMALS_DEFAULT)
+        r.addWidget(self.sp_fs_dec)
+        r.addWidget(QLabel(tr("decimali,")))
+        self.cmb_fs_round = QComboBox()
+        for code, text in (("round", "arrotondati al valore più vicino"), ("floor", "approssimati per difetto")):
+            self.cmb_fs_round.addItem(tr(text), code)
+        r.addWidget(self.cmb_fs_round)
+        r.addStretch()
+        tip = tr("Vale per i fattori di sicurezza calcolati da SSAP (Fs minimo LEM e SRM, Fs delle superfici e dei "
+                 "pali) nel report, nei grafici e nella tabella di riepilogo. Per approssimazione per difetto "
+                 "0,96 diventa 0,9 con un decimale: il valore scritto non supera mai quello di SSAP. Le variazioni "
+                 "percentuali e i confronti con il Fs di riferimento usano sempre i valori di SSAP non "
+                 "approssimati. Le schede «Dettaglio scenario» e «Confronto parametri» mostrano i valori completi.")
+        for wdg in (self.sp_fs_dec, self.cmb_fs_round):
+            wdg.setToolTip(tip)
+        self.sp_fs_dec.valueChanged.connect(lambda *_: self._fs_format_changed())
+        self.cmb_fs_round.currentIndexChanged.connect(lambda *_: self._fs_format_changed())
+        gl.addLayout(r, (len(items) + 1) // 2, 0, 1, 2)
         v.addWidget(g)
         v.addWidget(self._group_summary())
         v.addWidget(self._group_water())
         g = QGroupBox(tr("Mappe Fs prodotte da SSAP da inserire nelle schede"))
-        gl = QHBoxLayout(g)
+        gv = QVBoxLayout(g)
+        gl = QHBoxLayout()
+        gv.addLayout(gl)
         self.chk_maps = {}
         for k, text in FSMAP_TYPES.items():
             c = QCheckBox(k)
@@ -463,13 +515,51 @@ class MainWindow(QMainWindow):
         gl.addSpacing(18)
         for key, text, tip in (
                 ("fs_map_redraw", "mappa ridisegnata dai dati SSAP",
-                 "Ultima mappa calcolata da SSAP (fsmap_final.tmp), con la stessa scala e gli stessi colori"),
+                 "Ultima mappa calcolata da SSAP (fsmap_final.tmp), con la scala e i colori di SSAP, schiariti"),
+                ("fs_map_contours", "mappa a curve iso-Fs",
+                 "Stessi dati (fsmap_final.tmp) disegnati a curve di livello iso-Fs con l'etichetta del valore "
+                 "(0,5; 0,8; 1; 1,2; 1,5; 2; 3; 5), su sfondo con i colori di SSAP schiariti"),
                 ("fs_map_delta", "mappe ΔFs rispetto al riferimento (cap. 5)",
                  "Differenza cella per cella fra le mappe dello stesso tipo, quantile e griglia")):
             c = QCheckBox(tr(text))
             c.setToolTip(tr(tip))
             self.chk[key] = c
             gl.addWidget(c)
+        gl.addStretch()
+        gl = QHBoxLayout()           # seconda riga: scala delle mappe ΔFs (in spagnolo una riga sola non basta)
+        gv.addLayout(gl)
+        gl.addSpacing(18)
+        gl.addWidget(QLabel(tr("scala ΔFs:")))
+        self.cmb_delta_scale = QComboBox()
+        for code, text in (("common", "comune a tutte le mappe"), ("single", "adattata a ogni mappa"),
+                           ("both", "entrambe")):
+            self.cmb_delta_scale.addItem(tr(text), code)
+        self.cmb_delta_scale.setToolTip(tr("Comune: stessi colori = stessa differenza in tutti gli scenari, per "
+                                           "confrontarli. Adattata: ogni mappa ha la sua scala (±98° percentile), "
+                                           "per vedere le differenze minori. Entrambe: due mappe per scenario."))
+        self.cmb_delta_scale.currentIndexChanged.connect(lambda *_: self._update_chart())
+        self.chk["fs_map_delta"].toggled.connect(self.cmb_delta_scale.setEnabled)
+        gl.addWidget(self.cmb_delta_scale)
+        gl.addSpacing(18)
+        # mappa ΔFs filtrata: solo le celle con almeno N campioni (valori di fsmap.tmp) in entrambe le mappe
+        c = QCheckBox(tr("aggiungi la mappa ΔFs con le sole celle con almeno"))
+        tip = tr("Per ogni scenario aggiunge una seconda mappa ΔFs che mostra solo le celle con almeno N campioni "
+                 "(valori registrati da SSAP in fsmap.tmp, circa il numero di superfici che attraversano la cella) "
+                 "in entrambe le mappe. Dove i campioni sono pochi il ΔFs è dominato dal rumore della ricerca "
+                 "casuale. La soglia N è una scelta dell'utente, non un valore di SSAP; la lettura di fsmap.tmp "
+                 "richiede alcuni secondi per scenario.")
+        c.setToolTip(tip)
+        self.chk["fs_map_delta_filter"] = c
+        gl.addWidget(c)
+        self.sp_min_samples = QSpinBox()
+        self.sp_min_samples.setRange(1, 100000)
+        self.sp_min_samples.setValue(charts.FSMAP_MIN_SAMPLES)
+        self.sp_min_samples.setToolTip(tip)
+        self.sp_min_samples.valueChanged.connect(
+            lambda *_: self._update_chart() if self.cmb_chart.currentIndex() == 21 else None)
+        gl.addWidget(self.sp_min_samples)
+        gl.addWidget(QLabel(tr("campioni")))
+        self.chk["fs_map_delta"].toggled.connect(c.setEnabled)
         gl.addStretch()
         v.addWidget(g)
         v.addWidget(self._group_piles())
@@ -829,8 +919,8 @@ class MainWindow(QMainWindow):
                 d = f"{(sc.fs_min - ref.fs_min) / ref.fs_min * 100:+.1f}%"
             # esito dell'analisi deficit/surplus di SSAP (non e' una verifica NTC: Manuale SSAP p. 134)
             ok = None if not sc.outcome_kind else sc.outcome_kind != "DEFICIT"
-            vals = [f"S{r + 1}", sc.label + (tr(" (rif.)") if sc is ref else ""), n(sc.fs_min, 4),
-                    n(sc.lambda_min, 3), n(sc.fs_srm, 4), d or "–", n(sc.fs_design, 2),
+            vals = [f"S{r + 1}", sc.label + (tr(" (rif.)") if sc is ref else ""), cmp.fs_num(sc.fs_min, False),
+                    n(sc.lambda_min, 3), cmp.fs_num(sc.fs_srm, False), d or "–", n(sc.fs_design, 2),
                     ("–" if ok is None else tr("Surplus") if ok else tr("Deficit")), sc.engine, n(sc.kh, 3), n(sc.kv, 3),
                     sc.ntc_label(short=True), "; ".join(sc.warnings)]
             for c, v in enumerate(vals):
@@ -897,8 +987,34 @@ class MainWindow(QMainWindow):
         for c in range(1, t.columnCount()):
             t.setColumnWidth(c, min(max(t.columnWidth(c), 140), 260))
 
-    def _show_scenario(self):
+    def _fs_format_changed(self):
+        """Decimali/approssimazione dei Fs cambiati: valgono subito per la tabella di riepilogo e l'anteprima."""
+        cmp.set_fs_format(self.sp_fs_dec.value(), self.cmb_fs_round.currentData() or "round")
+        if hasattr(self, "tbl_sum"):
+            self._fill_summary()
+        if hasattr(self, "cmb_chart"):
+            self._update_chart()
+
+    def _read_samples(self):
+        """Pulsante del Dettaglio: legge i campioni per cella (fsmap.tmp) dello scenario selezionato."""
+        import ssap_parser as P
         sc = self._current()
+        if not sc:
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            P.fsmap_sample_counts(sc)
+        finally:
+            QApplication.restoreOverrideCursor()
+        self._show_scenario()
+
+    def _show_scenario(self):
+        import ssap_parser as P
+        sc = self._current()
+        if sc and sc.fsmap_grid is not None and sc.fsmap_counts is None:
+            P.fsmap_sample_counts(sc, cached_only=True)    # veloce: solo se i conteggi sono già in cache
+        self.btn_samples.setEnabled(bool(sc) and sc.fsmap_grid is not None and sc.fsmap_counts is None
+                                    and not sc.fsmap_counts_why)
         for w in (self.ed_label, self.ed_note):
             w.blockSignals(True)
         if not sc:
@@ -931,6 +1047,7 @@ class MainWindow(QMainWindow):
                 ("Mappa Fs locale (dati SSAP)", tr("{tipo}, {metodo}, quantile {q}").format(
                     tipo=sc.fsmap_type, metodo=sc.fsmap_method or "–", q=sc.fsmap_quantile)
                  if sc.fsmap_grid is not None else tr("nessuna")),
+                ("Campioni per cella della mappa (fsmap.tmp)", _samples_text(sc)),
                 ("Palificate", tr("{n} – punti: {p}, inviluppi: {e}").format(
                     n=len(sc.piles), p=0 if sc.pile_points is None else len(sc.pile_points),
                     e=yes(sc.pile_envelope is not None)) if sc.piles else tr("nessuna")),
@@ -1014,10 +1131,30 @@ class MainWindow(QMainWindow):
             elif i == 18:
                 charts.fs_local_map(sc, path)
             elif i == 19:
+                charts.fs_local_contours(sc, path)
+            elif i == 20:
                 ref = self._ref(self._ordered(only_checked=True)) or self._ref(self._ordered())
                 if ref is None or ref is sc:
                     raise ValueError(tr("lo scenario selezionato è il riferimento: scegliere un altro scenario"))
-                charts.fs_local_delta(sc, ref, path)
+                if self.cmb_delta_scale.currentData() == "single":
+                    charts.fs_local_delta(sc, ref, path)
+                else:   # anteprima con la scala comune agli scenari spuntati (in "entrambe" si mostra questa)
+                    lim = charts.fsmap_delta_common_limit(self._ordered(only_checked=True) + [sc], ref)
+                    charts.fs_local_delta(sc, ref, path, lim=lim, common=lim is not None)
+            elif i == 21:
+                ref = self._ref(self._ordered(only_checked=True)) or self._ref(self._ordered())
+                if ref is None or ref is sc:
+                    raise ValueError(tr("lo scenario selezionato è il riferimento: scegliere un altro scenario"))
+                n = self.sp_min_samples.value()
+                if self.cmb_delta_scale.currentData() == "single":
+                    lim = None
+                else:   # stessa scala della mappa completa (voce precedente), per confrontarle
+                    lim = charts.fsmap_delta_common_limit(self._ordered(only_checked=True) + [sc], ref)
+                QApplication.setOverrideCursor(Qt.WaitCursor)   # la prima lettura di fsmap.tmp richiede alcuni secondi
+                try:
+                    charts.fs_local_delta(sc, ref, path, lim=lim, common=lim is not None, min_samples=n)
+                finally:
+                    QApplication.restoreOverrideCursor()
             else:
                 if not sc.piles:
                     raise ValueError(tr("lo scenario «{s}» non contiene palificate").format(s=sc.label))
@@ -1117,6 +1254,10 @@ class MainWindow(QMainWindow):
         o.make_rtf = self.chk_rtf.isChecked()
         o.make_odt = self.chk_odt.isChecked()
         o.language = self.cmb_rep_lang.currentData() or "it"
+        o.fs_map_delta_scale = self.cmb_delta_scale.currentData() or "common"
+        o.fs_map_delta_min_samples = self.sp_min_samples.value()
+        o.fs_decimals = self.sp_fs_dec.value()
+        o.fs_rounding = self.cmb_fs_round.currentData() or "round"
         scs = self._ordered(only_checked=True)
         ref = self._ref(scs)
         o.ref_index = scs.index(ref) if ref in scs else 0
@@ -1143,6 +1284,17 @@ class MainWindow(QMainWindow):
         self.chk_odt.setChecked(o.make_odt)
         lang = d.get("language") or "it"
         self.cmb_rep_lang.setCurrentIndex(max(0, self.cmb_rep_lang.findData(lang)))
+        self.cmb_delta_scale.setCurrentIndex(max(0, self.cmb_delta_scale.findData(o.fs_map_delta_scale)))
+        self.cmb_delta_scale.setEnabled(self.chk["fs_map_delta"].isChecked())
+        self.sp_min_samples.setValue(int(o.fs_map_delta_min_samples or charts.FSMAP_MIN_SAMPLES))
+        for wdg in (self.sp_fs_dec, self.cmb_fs_round):
+            wdg.blockSignals(True)
+        self.sp_fs_dec.setValue(int(o.fs_decimals or cmp.FS_DECIMALS_DEFAULT))
+        self.cmb_fs_round.setCurrentIndex(max(0, self.cmb_fs_round.findData(o.fs_rounding)))
+        for wdg in (self.sp_fs_dec, self.cmb_fs_round):
+            wdg.blockSignals(False)
+        self._fs_format_changed()
+        self.chk["fs_map_delta_filter"].setEnabled(self.chk["fs_map_delta"].isChecked())
 
     def _default_out_name(self):
         return appinfo.REPORT_FILE.get(self.cmb_rep_lang.currentData(), appinfo.REPORT_FILE["it"])

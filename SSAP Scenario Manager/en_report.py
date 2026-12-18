@@ -530,8 +530,52 @@ EN.update({
         'S{i} – {label}: ΔFS map not computed ({motivo}).',
     'Mappa Fs locale S{i}':
         'Local FS map S{i}',
-    'S{i} – mappa {tipo} locale ridisegnata dai dati di SSAP (fsmap_final.tmp; ultima mappa calcolata: {metodo}, quantile {q}; scala e colori come in SSAP)':
-        'S{i} – local {tipo} map redrawn from SSAP data (fsmap_final.tmp; last map computed: {metodo}, quantile {q}; scale and colours as in SSAP)',
+    'S{i} – mappa {tipo} locale ridisegnata dai dati di SSAP (fsmap_final.tmp; ultima mappa calcolata: {metodo}, quantile {q}; scala e colori di SSAP, schiariti)':
+        'S{i} – local {tipo} map redrawn from SSAP data (fsmap_final.tmp; last map computed: {metodo}, quantile {q}; SSAP scale and colours, lightened)',
     'del Fs':
         'FS',
+})
+
+# scala delle mappe ΔFs: comune / adattata / entrambe, aggiunte 2026-11-16
+EN.update({
+    'Scala dei colori adattata a ciascuna mappa (±98° percentile delle differenze): i colori di mappe diverse non sono confrontabili fra loro; leggere sempre il valore della scala.':
+        'Colour scale fitted to each map (±98th percentile of the differences): colours of different maps are not comparable with each other; always read the scale value.',
+    'Scala dei colori comune a tutte le mappe, ±{l}: lo stesso colore indica la stessa differenza di Fs locale in tutti gli scenari.':
+        'Colour scale common to all maps, ±{l}: the same colour means the same local FS difference in all scenarios.',
+    'Per ogni scenario sono riportate due mappe: con la scala comune a tutte le mappe (±{l}), per confrontare gli scenari fra loro, e con la scala adattata alla singola mappa, che mette in evidenza le differenze minori.':
+        'Two maps are given for each scenario: with the scale common to all maps (±{l}), to compare the scenarios with each other, and with the scale fitted to the single map, which highlights the smaller differences.',
+    'scala comune':
+        'common scale',
+    'scala adattata alla mappa':
+        'scale fitted to the map',
+})
+
+# mappa del Fs locale a curve iso-Fs, aggiunte 2026-11-16
+EN.update({
+    'S{i} – mappa {tipo} locale a curve di livello, dai dati di SSAP (fsmap_final.tmp; {metodo}, quantile {q}; curve ai valori fissi {liv}, uguali in tutti gli scenari)':
+        'S{i} – local {tipo} map with contour lines, from SSAP data (fsmap_final.tmp; {metodo}, quantile {q}; contours at the fixed values {liv}, the same in all scenarios)',
+})
+
+# mappe ΔFs: quantile e numero di superfici per cella (rumore), aggiunte 2026-11-16
+EN.update({
+    'Che cosa rappresenta il valore di una cella. Ogni cella della mappa di SSAP riassume tutti i valori di Fs locale registrati nella cella dalle superfici generate che la attraversano (nella mappa LEM ogni superficie porta il proprio Fs globale). SSAP rappresenta il quantile {q} di questi valori, cioè il valore sotto il quale cade una frazione {q} dei valori registrati nella cella ({qp} su 100; Manuale SSAP, p. 228): con il quantile {q} il valore della cella è vicino al più basso dei valori registrati.':
+        'What the value of a cell represents. Each cell of the SSAP map summarises all the local FS values recorded in the cell by the generated surfaces that cross it (in the LEM map each surface carries its own global FS). SSAP plots the {q} quantile of these values, i.e. the value below which {qp}% of the values recorded in the cell fall (SSAP manual, p. 228): with the {q} quantile the value of the cell is close to the lowest of the recorded values.',
+    "Numero di superfici per cella e rumore della ricerca casuale. Il numero di valori registrati in una cella dipende da quante superfici generate la attraversano e cambia molto da zona a zona: è alto vicino alla zona critica, dove la ricerca di SSAP concentra le superfici, e basso in profondità e ai margini della zona esplorata, dove una cella può essere attraversata da poche superfici o da una sola. Con pochi valori il quantile coincide di fatto con il valore più basso fra quelli registrati, e questo valore tende a scendere quando le superfici che attraversano la cella aumentano. Poiché la ricerca delle superfici è casuale e in ogni scenario si concentra attorno alla zona critica di quello scenario, la stessa cella può essere attraversata da un numero di superfici molto diverso nei due scenari. Ne derivano due effetti, indipendenti dalle modifiche fra gli scenari: dove lo scenario ha molte più superfici del riferimento la differenza tende a essere negativa (rossa); dove entrambe le mappe hanno poche superfici la differenza può cambiare segno da una cella all'altra (rumore). Le differenze estese e vicine alla modifica introdotta o alle superfici a Fs minimo sono quelle che si leggono con maggiore sicurezza.":
+        "Number of surfaces per cell and noise of the random search. The number of values recorded in a cell depends on how many generated surfaces cross it and varies widely from zone to zone: it is high near the critical zone, where the SSAP search concentrates the surfaces, and low at depth and at the edges of the explored zone, where a cell may be crossed by few surfaces or by only one. With few values the quantile in practice coincides with the lowest of the recorded values, and this value tends to decrease as the number of surfaces crossing the cell increases. Since the search for surfaces is random and in each scenario concentrates around that scenario's critical zone, the same cell may be crossed by a very different number of surfaces in the two scenarios. This produces two effects that do not depend on the changes between the scenarios: where the scenario has many more surfaces than the reference the difference tends to be negative (red); where both maps have few surfaces the difference may change sign from one cell to the next (noise). Differences that are extensive and close to the change introduced or to the minimum-FS surfaces are the ones that can be read with the greatest confidence.",
+})
+
+# mappa ΔFs filtrata per numero di campioni per cella (fsmap.tmp), aggiunte 2026-11-17
+EN.update({
+    "Mappe ΔFs filtrate. Per ogni scenario è riportata anche la mappa ΔFs limitata alle celle con almeno {n} campioni in entrambe le mappe, cioè alle celle attraversate da un numero sufficiente di superfici generate; le altre celle restano senza colore. Il numero di campioni di una cella è il numero di valori registrati da SSAP nel file fsmap.tmp che cadono nella cella (elaborazione dello Scenario Manager: il contenuto del file non è documentato nel manuale di SSAP). La soglia di {n} campioni è scelta dall'utente e non viene da SSAP: il filtro riduce il rumore della ricerca casuale ma non lo elimina, e lascia fuori una parte del pendio. La scala dei colori è la stessa della mappa completa.":
+        'Filtered ΔFS maps. For each scenario the ΔFS map restricted to the cells with at least {n} samples in both maps is also given, i.e. to the cells crossed by a sufficient number of generated surfaces; the other cells are left uncoloured. The number of samples of a cell is the number of values recorded by SSAP in the file fsmap.tmp that fall in the cell (processing by the Scenario Manager: the content of the file is not documented in the SSAP manual). The threshold of {n} samples is chosen by the user and does not come from SSAP: the filter reduces the noise of the random search but does not remove it, and leaves out part of the slope. The colour scale is the same as that of the full map.',
+    'S{i} – {label}: mappa ΔFs filtrata non calcolata ({motivo}).':
+        'S{i} – {label}: filtered ΔFS map not computed ({motivo}).',
+    'Campioni per cella S{i} (fsmap.tmp)':
+        'Samples per cell S{i} (fsmap.tmp)',
+    'Con meno di {n} campioni in almeno una mappa (escluse dalla mappa filtrata)':
+        'With fewer than {n} samples in at least one map (excluded from the filtered map)',
+    'S{i} − S{r}: differenza del Fs locale, celle con almeno {n} campioni':
+        'S{i} − S{r}: local FS difference, cells with at least {n} samples',
+    'solo celle con almeno {n} campioni in entrambe le mappe':
+        'only cells with at least {n} samples in both maps',
 })

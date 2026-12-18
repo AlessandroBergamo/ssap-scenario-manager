@@ -15,6 +15,58 @@ def num(v, nd=3, comma=True, dash="–"):
     return s.replace(".", ",") if comma else s
 
 
+# Approssimazione dei fattori di sicurezza nei testi, nelle tabelle e nei grafici (opzione dell'utente: le norme
+# chiedono per esempio Fs >= 1,1, quindi può servire un solo decimale). Vale solo per la scrittura dei Fs
+# CALCOLATI da SSAP (Fs minimo LEM e SRM, Fs delle superfici, dei pali): le variazioni percentuali, i
+# confronti (Fs < Fs rif.) e i grafici usano sempre i valori di SSAP non approssimati. Il Fs di riferimento
+# dell'analisi deficit è un dato di input e resta con 2 decimali.
+FS_DECIMALS_DEFAULT = 3
+FS_FORMAT = {"decimals": FS_DECIMALS_DEFAULT, "mode": "round"}   # mode: "round" (al più vicino) / "floor" (per difetto)
+
+
+def set_fs_format(decimals=FS_DECIMALS_DEFAULT, mode="round"):
+    try:
+        d = int(decimals)
+    except (TypeError, ValueError):
+        d = FS_DECIMALS_DEFAULT
+    FS_FORMAT["decimals"] = min(4, max(1, d))
+    FS_FORMAT["mode"] = mode if mode in ("round", "floor") else "round"
+
+
+def fs_round(v):
+    """Fs approssimato secondo FS_FORMAT, in aritmetica decimale (0,05 -> 0,1 e non 0,0 come con round()).
+    "round": metà verso l'alto (0,95 -> 1,0); "floor": per difetto (0,96 -> 0,9; -> mai sopra il valore di SSAP)."""
+    from decimal import ROUND_FLOOR, ROUND_HALF_UP, Decimal, InvalidOperation
+    if v is None:
+        return None
+    try:
+        q = Decimal(1).scaleb(-FS_FORMAT["decimals"])
+        return float(Decimal(repr(float(v))).quantize(
+            q, rounding=ROUND_FLOOR if FS_FORMAT["mode"] == "floor" else ROUND_HALF_UP))
+    except (TypeError, ValueError, InvalidOperation):
+        return v
+
+
+def fs_num(v, comma=True, dash="–"):
+    """Fattore di sicurezza scritto con i decimali e il modo di approssimazione scelti (FS_FORMAT)."""
+    if v is None:
+        return dash
+    r = fs_round(v)
+    if not isinstance(r, float):
+        return str(v)
+    return num(r, FS_FORMAT["decimals"], comma, dash)
+
+
+def fs_format_note(comma=True) -> str:
+    """Frase per il report: quanti decimali e quale approssimazione per i Fs."""
+    d = FS_FORMAT["decimals"]
+    how = tr("arrotondati al valore più vicino") if FS_FORMAT["mode"] == "round" else tr("approssimati per difetto")
+    dec = tr("1 decimale") if d == 1 else tr("{d} decimali").format(d=d)
+    return tr("I fattori di sicurezza calcolati da SSAP sono riportati con {dec}, {come}; le variazioni "
+              "percentuali e i confronti con il Fs di riferimento sono calcolati sui valori di SSAP non "
+              "approssimati.").format(dec=dec, come=how)
+
+
 def same_geometry(a: Scenario, b: Scenario) -> bool:
     return a.surfaces == b.surfaces
 
@@ -253,7 +305,7 @@ def reinf_sentences(scs, comma=True) -> list[str]:
                 parts.append("non interseca " + ("né " if len(no) > 1 else "") + " né ".join(no))
         # solo il fatto (interazione si/no dalle tabelle SSAP), nessun giudizio sul contributo degli interventi
         out.append(tr("Nello scenario «{nome}» (Fs = {fs}) la superficie a Fs minimo ").format(
-            nome=s.label, fs=num(s.fs_min, 3, comma)) + "; ".join(parts) + ".")
+            nome=s.label, fs=fs_num(s.fs_min, comma)) + "; ".join(parts) + ".")
     return out
 
 
@@ -265,7 +317,7 @@ def same_aquifer(a: Scenario, b: Scenario) -> bool:
 def water_sentences(scs, comma=True) -> list[str]:
     """Frasi sulla falda: scenari con effetto di filtrazione e pressioni sulla superficie critica."""
     out = []
-    names = lambda ss: ", ".join(f"«{s.label}» ({tr('Fs')} = {num(s.fs_min, 3, comma)})" for s in ss)  # noqa: E731
+    names = lambda ss: ", ".join(f"«{s.label}» ({tr('Fs')} = {fs_num(s.fs_min, comma)})" for s in ss)  # noqa: E731
     on = [s for s in scs if s.filtration_on]
     off = [s for s in scs if not s.filtration_on and s.water_table]
     if on and off:
@@ -279,7 +331,7 @@ def water_sentences(scs, comma=True) -> list[str]:
             d = (a.fs_min - b.fs_min) / b.fs_min * 100
             out.append(tr("Gli scenari «{n1}» e «{n2}» differiscono nei dati di input solo per l'effetto di "
                           "filtrazione della falda: Fs = {fs1} in «{n1}» e {fs2} in «{n2}» (variazione del {d}%).").format(
-                fs1=num(b.fs_min, 3, comma), n1=b.label, fs2=num(a.fs_min, 3, comma), n2=a.label,
+                fs1=fs_num(b.fs_min, comma), n1=b.label, fs2=fs_num(a.fs_min, comma), n2=a.label,
                 d=("+" if d >= 0 else "") + num(d, 1, comma)))
     elif on and len(on) == len(scs) and len(scs) > 1:
         out.append(tr("In tutti gli scenari è attivo l'effetto di filtrazione della falda."))
@@ -302,7 +354,7 @@ def summary_sentences(scs, comma=True) -> list[str]:
     hi = max(valid, key=lambda s: s.fs_min)
     out = [tr("Il fattore di sicurezza minimo più basso si ottiene nello scenario «{n1}» "
               "(Fs = {fs1}), il più alto nello scenario «{n2}» (Fs = {fs2}).").format(
-        n1=lo.label, fs1=num(lo.fs_min, 3, comma), n2=hi.label, fs2=num(hi.fs_min, 3, comma))]
+        n1=lo.label, fs1=fs_num(lo.fs_min, comma), n2=hi.label, fs2=fs_num(hi.fs_min, comma))]
     if len(valid) > 1:
         rng = (hi.fs_min - lo.fs_min) / lo.fs_min * 100
         out.append(tr("Fra il Fs minimo più basso («{n1}») e il più alto («{n2}») la differenza è pari al {p}% "
@@ -310,7 +362,7 @@ def summary_sentences(scs, comma=True) -> list[str]:
     under = [s for s in valid if s.fs_design and s.fs_min < s.fs_design]
     if under:
         out.append(tr("Gli scenari con Fs inferiore al Fs di riferimento dell'analisi deficit/surplus sono: ")
-                   + ", ".join(f"«{s.label}» ({tr('Fs')} = {num(s.fs_min, 3, comma)} < {num(s.fs_design, 2, comma)})"
+                   + ", ".join(f"«{s.label}» ({tr('Fs')} = {fs_num(s.fs_min, comma)} < {num(s.fs_design, 2, comma)})"
                                for s in under) + ".")
     elif all(s.fs_design for s in valid):
         out.append(tr("In tutti gli scenari il fattore di sicurezza minimo risulta superiore "

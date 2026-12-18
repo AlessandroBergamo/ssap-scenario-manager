@@ -589,3 +589,55 @@ ES.update({
     'Elaborato comparativo – i risultati sono quelli calcolati da SSAP':
         'Documento comparativo – los resultados son los calculados por SSAP',
 })
+
+# scala delle mappe ΔFs: comune / adattata / entrambe, aggiunte 2026-11-16
+ES.update({
+    'scala ±{l}, comune a tutte le mappe':
+        'escala ±{l}, común a todos los mapas',
+    'scala ±{l}, adattata a questa mappa':
+        'escala ±{l}, ajustada a este mapa',
+})
+
+# mappa del Fs locale a curve iso-Fs, aggiunte 2026-11-16
+ES.update({
+    'curve iso-Fs':
+        'curvas iso-FS',
+    'curve iso-OSR':
+        'curvas iso-OSR',
+    'Curve iso-Fs locale – {nome}':
+        'Curvas iso-FS local – {nome}',
+    'Curve iso-OSR locale – {nome}':
+        'Curvas iso-OSR local – {nome}',
+})
+
+# mappa ΔFs filtrata per numero di campioni per cella (fsmap.tmp), aggiunte 2026-11-17
+ES.update({
+    'campioni per cella non disponibili ({motivo})':
+        'muestras por celda no disponibles ({motivo})',
+    'solo celle con almeno {k} campioni in entrambe le mappe: {n} su {tot} ({p}%)':
+        'solo celdas con al menos {k} muestras en ambos mapas: {n} de {tot} ({p}%)',
+    'nessuna cella con almeno {k} campioni in entrambe le mappe':
+        'ninguna celda con al menos {k} muestras en ambos mapas',
+    'fsmap.tmp non trovato':
+        'fsmap.tmp no encontrado',
+    'fsmap.tmp vuoto':
+        'fsmap.tmp vacío',
+    "fsmap.tmp è di un'altra analisi (Fs minimo {a} invece di {b})":
+        'fsmap.tmp pertenece a otro análisis (FS mínimo {a} en lugar de {b})',
+    'fsmap.tmp non letto: {exc}':
+        'fsmap.tmp no leído: {exc}',
+})
+
+# decimali e approssimazione dei fattori di sicurezza, aggiunte 2026-11-29
+ES.update({
+    'arrotondati al valore più vicino':
+        'redondeados al valor más cercano',
+    'approssimati per difetto':
+        'aproximados por defecto',
+    '1 decimale':
+        '1 decimal',
+    '{d} decimali':
+        '{d} decimales',
+    'I fattori di sicurezza calcolati da SSAP sono riportati con {dec}, {come}; le variazioni percentuali e i confronti con il Fs di riferimento sono calcolati sui valori di SSAP non approssimati.':
+        'Los factores de seguridad calculados por SSAP se presentan con {dec}, {come}; las variaciones porcentuales y las comparaciones con el FS de referencia se calculan sobre los valores de SSAP sin aproximar.',
+})

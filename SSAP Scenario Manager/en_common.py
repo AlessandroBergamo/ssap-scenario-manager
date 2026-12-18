@@ -654,3 +654,55 @@ EN.update({
     'Elaborato comparativo – i risultati sono quelli calcolati da SSAP':
         'Comparative document – the results are those computed by SSAP',
 })
+
+# scala delle mappe ΔFs: comune / adattata / entrambe, aggiunte 2026-11-16
+EN.update({
+    'scala ±{l}, comune a tutte le mappe':
+        'scale ±{l}, common to all maps',
+    'scala ±{l}, adattata a questa mappa':
+        'scale ±{l}, fitted to this map',
+})
+
+# mappa del Fs locale a curve iso-Fs, aggiunte 2026-11-16
+EN.update({
+    'curve iso-Fs':
+        'iso-FS contours',
+    'curve iso-OSR':
+        'iso-OSR contours',
+    'Curve iso-Fs locale – {nome}':
+        'Local iso-FS contours – {nome}',
+    'Curve iso-OSR locale – {nome}':
+        'Local iso-OSR contours – {nome}',
+})
+
+# mappa ΔFs filtrata per numero di campioni per cella (fsmap.tmp), aggiunte 2026-11-17
+EN.update({
+    'campioni per cella non disponibili ({motivo})':
+        'samples per cell not available ({motivo})',
+    'solo celle con almeno {k} campioni in entrambe le mappe: {n} su {tot} ({p}%)':
+        'only cells with at least {k} samples in both maps: {n} of {tot} ({p}%)',
+    'nessuna cella con almeno {k} campioni in entrambe le mappe':
+        'no cell with at least {k} samples in both maps',
+    'fsmap.tmp non trovato':
+        'fsmap.tmp not found',
+    'fsmap.tmp vuoto':
+        'fsmap.tmp empty',
+    "fsmap.tmp è di un'altra analisi (Fs minimo {a} invece di {b})":
+        'fsmap.tmp belongs to another analysis (minimum FS {a} instead of {b})',
+    'fsmap.tmp non letto: {exc}':
+        'fsmap.tmp not read: {exc}',
+})
+
+# decimali e approssimazione dei fattori di sicurezza, aggiunte 2026-11-29
+EN.update({
+    'arrotondati al valore più vicino':
+        'rounded to the nearest value',
+    'approssimati per difetto':
+        'rounded down',
+    '1 decimale':
+        '1 decimal place',
+    '{d} decimali':
+        '{d} decimal places',
+    'I fattori di sicurezza calcolati da SSAP sono riportati con {dec}, {come}; le variazioni percentuali e i confronti con il Fs di riferimento sono calcolati sui valori di SSAP non approssimati.':
+        'The safety factors computed by SSAP are given with {dec}, {come}; percentage changes and comparisons with the reference FS are computed on the unrounded SSAP values.',
+})

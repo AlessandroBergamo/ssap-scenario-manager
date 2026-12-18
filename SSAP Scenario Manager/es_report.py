@@ -391,8 +391,52 @@ ES.update({
         'S{i} – {label}: mapa ΔFs no calculado ({motivo}).',
     'Mappa Fs locale S{i}':
         'Mapa de Fs local S{i}',
-    'S{i} – mappa {tipo} locale ridisegnata dai dati di SSAP (fsmap_final.tmp; ultima mappa calcolata: {metodo}, quantile {q}; scala e colori come in SSAP)':
-        'S{i} – mapa {tipo} local redibujado con datos de SSAP (fsmap_final.tmp; último mapa calculado: {metodo}, cuantil {q}; escala y colores como en SSAP)',
+    'S{i} – mappa {tipo} locale ridisegnata dai dati di SSAP (fsmap_final.tmp; ultima mappa calcolata: {metodo}, quantile {q}; scala e colori di SSAP, schiariti)':
+        'S{i} – mapa {tipo} local redibujado con datos de SSAP (fsmap_final.tmp; último mapa calculado: {metodo}, cuantil {q}; escala y colores de SSAP, aclarados)',
     'del Fs':
         'de Fs',
+})
+
+# scala delle mappe ΔFs: comune / adattata / entrambe, aggiunte 2026-11-16
+ES.update({
+    'Scala dei colori adattata a ciascuna mappa (±98° percentile delle differenze): i colori di mappe diverse non sono confrontabili fra loro; leggere sempre il valore della scala.':
+        'Escala de colores ajustada a cada mapa (±percentil 98 de las diferencias): los colores de mapas distintos no son comparables entre sí; leer siempre el valor de la escala.',
+    'Scala dei colori comune a tutte le mappe, ±{l}: lo stesso colore indica la stessa differenza di Fs locale in tutti gli scenari.':
+        'Escala de colores común a todos los mapas, ±{l}: el mismo color indica la misma diferencia de Fs local en todos los escenarios.',
+    'Per ogni scenario sono riportate due mappe: con la scala comune a tutte le mappe (±{l}), per confrontare gli scenari fra loro, e con la scala adattata alla singola mappa, che mette in evidenza le differenze minori.':
+        'Para cada escenario se presentan dos mapas: con la escala común a todos los mapas (±{l}), para comparar los escenarios entre sí, y con la escala ajustada al mapa individual, que resalta las diferencias menores.',
+    'scala comune':
+        'escala común',
+    'scala adattata alla mappa':
+        'escala ajustada al mapa',
+})
+
+# mappa del Fs locale a curve iso-Fs, aggiunte 2026-11-16
+ES.update({
+    'S{i} – mappa {tipo} locale a curve di livello, dai dati di SSAP (fsmap_final.tmp; {metodo}, quantile {q}; curve ai valori fissi {liv}, uguali in tutti gli scenari)':
+        'S{i} – mapa {tipo} local con curvas de nivel, a partir de los datos de SSAP (fsmap_final.tmp; {metodo}, cuantil {q}; curvas en los valores fijos {liv}, iguales en todos los escenarios)',
+})
+
+# mappe ΔFs: quantile e numero di superfici per cella (rumore), aggiunte 2026-11-16
+ES.update({
+    'Che cosa rappresenta il valore di una cella. Ogni cella della mappa di SSAP riassume tutti i valori di Fs locale registrati nella cella dalle superfici generate che la attraversano (nella mappa LEM ogni superficie porta il proprio Fs globale). SSAP rappresenta il quantile {q} di questi valori, cioè il valore sotto il quale cade una frazione {q} dei valori registrati nella cella ({qp} su 100; Manuale SSAP, p. 228): con il quantile {q} il valore della cella è vicino al più basso dei valori registrati.':
+        'Qué representa el valor de una celda. Cada celda del mapa de SSAP resume todos los valores de FS local registrados en la celda por las superficies generadas que la atraviesan (en el mapa LEM cada superficie lleva su propio FS global). SSAP representa el cuantil {q} de estos valores, es decir, el valor por debajo del cual se encuentra el {qp}% de los valores registrados en la celda (Manual de SSAP, p. 228): con el cuantil {q} el valor de la celda es cercano al más bajo de los valores registrados.',
+    "Numero di superfici per cella e rumore della ricerca casuale. Il numero di valori registrati in una cella dipende da quante superfici generate la attraversano e cambia molto da zona a zona: è alto vicino alla zona critica, dove la ricerca di SSAP concentra le superfici, e basso in profondità e ai margini della zona esplorata, dove una cella può essere attraversata da poche superfici o da una sola. Con pochi valori il quantile coincide di fatto con il valore più basso fra quelli registrati, e questo valore tende a scendere quando le superfici che attraversano la cella aumentano. Poiché la ricerca delle superfici è casuale e in ogni scenario si concentra attorno alla zona critica di quello scenario, la stessa cella può essere attraversata da un numero di superfici molto diverso nei due scenari. Ne derivano due effetti, indipendenti dalle modifiche fra gli scenari: dove lo scenario ha molte più superfici del riferimento la differenza tende a essere negativa (rossa); dove entrambe le mappe hanno poche superfici la differenza può cambiare segno da una cella all'altra (rumore). Le differenze estese e vicine alla modifica introdotta o alle superfici a Fs minimo sono quelle che si leggono con maggiore sicurezza.":
+        'Número de superficies por celda y ruido de la búsqueda aleatoria. El número de valores registrados en una celda depende de cuántas superficies generadas la atraviesan y cambia mucho de una zona a otra: es alto cerca de la zona crítica, donde la búsqueda de SSAP concentra las superficies, y bajo en profundidad y en los bordes de la zona explorada, donde una celda puede ser atravesada por pocas superficies o por una sola. Con pocos valores el cuantil coincide en la práctica con el valor más bajo entre los registrados, y este valor tiende a disminuir cuando aumentan las superficies que atraviesan la celda. Como la búsqueda de superficies es aleatoria y en cada escenario se concentra alrededor de la zona crítica de ese escenario, la misma celda puede ser atravesada por un número de superficies muy distinto en los dos escenarios. De ello se derivan dos efectos, independientes de las modificaciones entre los escenarios: donde el escenario tiene muchas más superficies que la referencia la diferencia tiende a ser negativa (roja); donde ambos mapas tienen pocas superficies la diferencia puede cambiar de signo de una celda a otra (ruido). Las diferencias extensas y cercanas a la modificación introducida o a las superficies de FS mínimo son las que se leen con mayor seguridad.',
+})
+
+# mappa ΔFs filtrata per numero di campioni per cella (fsmap.tmp), aggiunte 2026-11-17
+ES.update({
+    "Mappe ΔFs filtrate. Per ogni scenario è riportata anche la mappa ΔFs limitata alle celle con almeno {n} campioni in entrambe le mappe, cioè alle celle attraversate da un numero sufficiente di superfici generate; le altre celle restano senza colore. Il numero di campioni di una cella è il numero di valori registrati da SSAP nel file fsmap.tmp che cadono nella cella (elaborazione dello Scenario Manager: il contenuto del file non è documentato nel manuale di SSAP). La soglia di {n} campioni è scelta dall'utente e non viene da SSAP: il filtro riduce il rumore della ricerca casuale ma non lo elimina, e lascia fuori una parte del pendio. La scala dei colori è la stessa della mappa completa.":
+        'Mapas ΔFS filtrados. Para cada escenario se presenta también el mapa ΔFS limitado a las celdas con al menos {n} muestras en ambos mapas, es decir, a las celdas atravesadas por un número suficiente de superficies generadas; las demás celdas quedan sin color. El número de muestras de una celda es el número de valores registrados por SSAP en el archivo fsmap.tmp que caen en la celda (elaboración del Scenario Manager: el contenido del archivo no está documentado en el manual de SSAP). El umbral de {n} muestras lo elige el usuario y no proviene de SSAP: el filtro reduce el ruido de la búsqueda aleatoria pero no lo elimina, y deja fuera una parte del talud. La escala de colores es la misma del mapa completo.',
+    'S{i} – {label}: mappa ΔFs filtrata non calcolata ({motivo}).':
+        'S{i} – {label}: mapa ΔFS filtrado no calculado ({motivo}).',
+    'Campioni per cella S{i} (fsmap.tmp)':
+        'Muestras por celda S{i} (fsmap.tmp)',
+    'Con meno di {n} campioni in almeno una mappa (escluse dalla mappa filtrata)':
+        'Con menos de {n} muestras en al menos un mapa (excluidas del mapa filtrado)',
+    'S{i} − S{r}: differenza del Fs locale, celle con almeno {n} campioni':
+        'S{i} − S{r}: diferencia del FS local, celdas con al menos {n} muestras',
+    'solo celle con almeno {n} campioni in entrambe le mappe':
+        'solo celdas con al menos {n} muestras en ambos mapas',
 })

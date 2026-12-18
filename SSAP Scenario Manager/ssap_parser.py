@@ -10,6 +10,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+import tempfile
 from dataclasses import dataclass, field
 
 import pandas as pd
@@ -133,6 +134,9 @@ class Scenario:
     fsmap_type: str = ""                            # LEM / qFEM / p-qFEM / OSR (dal nome del PDF di uscita)
     fsmap_method: str = ""                          # testo di SSAP, es. "local LEM", "OSR p-qPATH"
     fsmap_quantile: float | None = None             # quantile usato da SSAP per la mappatura
+    # campioni per cella della mappa (letti da fsmap.tmp solo quando servono: vedi fsmap_sample_counts)
+    fsmap_counts: object = None                     # numpy 2D, stessa griglia di fsmap_grid
+    fsmap_counts_why: str = ""                      # motivo per cui i campioni non sono disponibili
     # parametri geotecnici
     strata: pd.DataFrame | None = None
     ntc_reduction: bool = False      # True se SSAP ha applicato una riduzione NTC (a tutti gli strati o solo alle rocce)
@@ -772,6 +776,92 @@ def _read_fs_grid(sc: Scenario):
     sc.fsmap_method = a.group(1).strip() if a and "Mappa ottenuta" in script else ""
     sc.fsmap_grid = grid
     sc.fsmap_extent = tuple(float(g) for g in m.groups())
+
+
+# cache dei conteggi letti da fsmap.tmp (file di 300-400 MB, circa 5 s per scenario): cartella temporanea
+# di Windows, mai le cartelle degli scenari. La chiave contiene percorso, dimensione e data del file.
+FSMAP_COUNTS_CACHE = os.path.join(tempfile.gettempdir(), "ssap_scenario_manager_cache")
+
+
+def fsmap_sample_counts(sc: Scenario, cached_only: bool = False):
+    """Numero di valori («campioni») registrati da SSAP in ogni cella della mappa del Fs locale.
+
+    fsmap.tmp contiene un record per ogni punto di calcolo di ogni superficie generata (colonne 1-2 = x, y;
+    colonna 7 = costante lungo la superficie, il suo Fs globale: il minimo coincide con il Fs del report in
+    tutti gli scenari di prova). Il significato delle colonne non e' documentato nel manuale di SSAP.
+    Ogni record viene assegnato alla cella piu' vicina della griglia di fsmap_final.tmp (stessa regola che
+    fa coincidere le celle con dati e le celle della mappa). Il file si usa solo se il minimo della colonna 7
+    coincide con il Fs del report (5e-4), come per le altre mappe.
+    Restituisce la griglia dei conteggi (None se non disponibile; il motivo e' in sc.fsmap_counts_why).
+    Lettura lenta: si chiama solo quando serve e il risultato resta in sc.fsmap_counts e nella cache.
+    cached_only=True: usa solo la cache (veloce) e, se manca, restituisce None senza leggere il file e senza
+    registrare un motivo (i campioni risultano «non ancora letti»)."""
+    import hashlib
+
+    import numpy as np
+    if sc.fsmap_counts is not None or sc.fsmap_counts_why:
+        return sc.fsmap_counts
+    if sc.fsmap_grid is None or sc.fsmap_extent is None:
+        sc.fsmap_counts_why = tr("mappa del Fs locale non disponibile")
+        return None
+    path = os.path.join(sc.folder, "fsmap.tmp")
+    if not os.path.isfile(path):
+        sc.fsmap_counts_why = tr("fsmap.tmp non trovato")
+        return None
+    ny, nx = np.asarray(sc.fsmap_grid).shape
+    x0, dx, y0, dy = sc.fsmap_extent
+    st = os.stat(path)
+    key = hashlib.sha1(f"{os.path.abspath(path)}|{st.st_size}|{st.st_mtime_ns}|{sc.fsmap_extent}|{nx}x{ny}"
+                       .encode("utf-8")).hexdigest()
+    cache = os.path.join(FSMAP_COUNTS_CACHE, key + ".npz")
+    if cached_only and not os.path.isfile(cache):
+        return None
+    counts = fs_min = None
+    try:
+        with np.load(cache) as z:
+            counts, fs_min = z["counts"], float(z["fs_min"])
+    except Exception:  # noqa: BLE001  (cache assente o illeggibile: si rilegge il file)
+        try:
+            r = pd.read_csv(path, sep=r"\s+", header=None, engine="c", usecols=[0, 1, 6],
+                            dtype="float32").to_numpy()
+        except Exception as exc:  # noqa: BLE001
+            sc.fsmap_counts_why = tr("fsmap.tmp non letto: {exc}").format(exc=exc)
+            return None
+        if not len(r):
+            sc.fsmap_counts_why = tr("fsmap.tmp vuoto")
+            return None
+        fs_min = float(r[:, 2].min())
+        ix = np.rint((r[:, 0] - x0) / dx).astype(np.int64)
+        iy = np.rint((r[:, 1] - y0) / dy).astype(np.int64)
+        ok = (ix >= 0) & (ix < nx) & (iy >= 0) & (iy < ny)
+        counts = np.bincount(iy[ok] * nx + ix[ok], minlength=nx * ny).reshape(ny, nx).astype(np.uint32)
+        try:
+            os.makedirs(FSMAP_COUNTS_CACHE, exist_ok=True)
+            np.savez_compressed(cache, counts=counts, fs_min=fs_min)
+        except OSError:
+            pass
+    if sc.fs_min is not None and abs(fs_min - sc.fs_min) >= 5e-4:
+        sc.fsmap_counts_why = tr("fsmap.tmp è di un'altra analisi (Fs minimo {a} invece di {b})").format(
+            a=f"{fs_min:.4f}", b=f"{sc.fs_min:.4f}")
+        return None
+    sc.fsmap_counts = counts
+    return counts
+
+
+FSMAP_COUNT_STEPS = (10, 30, 50, 100)   # soglie mostrate nel Dettaglio scenario per scegliere N
+
+
+def fsmap_counts_summary(counts) -> dict:
+    """Sintesi dei campioni per cella, sulle sole celle con almeno un campione: totale dei valori, mediana,
+    90° percentile e percentuale di celle con almeno n campioni per ogni n di FSMAP_COUNT_STEPS."""
+    import numpy as np
+    c = np.asarray(counts)
+    v = c[c > 0]
+    if not v.size:
+        return {"total": 0, "cells": 0, "median": 0, "p90": 0, "share": {n: 0.0 for n in FSMAP_COUNT_STEPS}}
+    return {"total": int(v.sum()), "cells": int(v.size), "median": float(np.median(v)),
+            "p90": float(np.percentile(v, 90)),
+            "share": {n: float((v >= n).mean() * 100) for n in FSMAP_COUNT_STEPS}}
 
 
 def _parse_strata(lines, sc: Scenario):

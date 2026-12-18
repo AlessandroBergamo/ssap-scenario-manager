@@ -49,6 +49,8 @@ class ReportOptions:
     ref_index: int = 0
     language: str = "it"              # lingua del report: "it" / "en" / "es"
     decimal_comma: bool = True
+    fs_decimals: int = 3              # decimali dei fattori di sicurezza calcolati da SSAP (1-4)
+    fs_rounding: str = "round"        # "round" = al valore più vicino, "floor" = per difetto
     include_scenario_sheets: bool = True
     include_top10: bool = True
     include_deficit: bool = True
@@ -58,7 +60,13 @@ class ReportOptions:
     include_hoek: bool = True
     fs_maps: list = field(default_factory=lambda: ["LEM", "qFEM", "p-qFEM", "OSR"])
     fs_map_redraw: bool = True        # mappa del Fs locale ridisegnata da fsmap_final.tmp (schede)
+    fs_map_contours: bool = False     # stessa mappa a curve di livello iso-Fs (schede)
     fs_map_delta: bool = True         # mappe ΔFs locale rispetto al riferimento (cap. 5)
+    fs_map_delta_scale: str = "common"  # scala dei colori ΔFs: "common" (uguale per tutte le mappe),
+                                        # "single" (adattata a ogni mappa) o "both" (due mappe per scenario)
+    fs_map_delta_filter: bool = False   # aggiunge la mappa ΔFs con le sole celle con almeno N campioni in entrambe
+                                        # le mappe (campioni letti da fsmap.tmp: lento, per questo non predefinita)
+    fs_map_delta_min_samples: int = 30  # N della mappa filtrata (charts.FSMAP_MIN_SAMPLES; scelto, non da SSAP)
     include_full_tables: bool = False
     # falda
     include_water: bool = True        # tabella falda/acquiferi e piezometriche a confronto (cap. 4)
@@ -216,6 +224,10 @@ class _Builder:
     # ---------------------------------------------------------------- base
     def n(self, v, nd=3):
         return cmp.num(v, nd, self.o.decimal_comma)
+
+    def fs(self, v):
+        """Fattore di sicurezza calcolato da SSAP, con i decimali e l'approssimazione scelti (cmp.FS_FORMAT)."""
+        return cmp.fs_num(v, self.o.decimal_comma)
 
     def t(self, text):
         """Testo con numeri decimali (valori letti come testo): virgola se richiesta."""
@@ -541,8 +553,8 @@ class _Builder:
                 fills[(ri, 7)] = OK_FILL if ok else KO_FILL
             margin = ("+" if sc.outcome_kind == "SURPLUS" else "−") + self.n(sc.outcome_value, 1) \
                 if sc.outcome_value is not None else "–"
-            rows.append([f"S{ri + 1} – {sc.label}", self.n(sc.fs_min, 3), self.n(sc.lambda_min, 3),
-                         self.n(sc.fs_srm, 3), self.n(sc.fs_design, 2), d or (tr("rif.") if sc is ref else "–"),
+            rows.append([f"S{ri + 1} – {sc.label}", self.fs(sc.fs_min), self.n(sc.lambda_min, 3),
+                         self.fs(sc.fs_srm), self.n(sc.fs_design, 2), d or (tr("rif.") if sc is ref else "–"),
                          margin, esito])
         self.table([tr("Scenario"), "Fs min LEM", "λ", "Fs min SRM", tr("Fs rif."), tr("ΔFs vs rif."),
                     tr("Margine (kN/m)"), tr("Analisi deficit")], rows,
@@ -552,7 +564,8 @@ class _Builder:
                          "(«FS progetto» nel report SSAP). Margine: surplus minimo (+) o deficit massimo (−) di "
                          "resistenza fra le 10 superfici critiche rispetto a Fs rif., per metro di fronte. "
                          "Come precisa il manuale di SSAP (par. 2.9), questa analisi non costituisce una "
-                         "verifica agli stati limite secondo EC7/NTC2018."),
+                         "verifica agli stati limite secondo EC7/NTC2018.") + " "
+                      + cmp.fs_format_note(self.o.decimal_comma),
                       italic=True, size=8.5)
         p.paragraph_format.space_after = Pt(8)
         for s in cmp.summary_sentences(self.scs, self.o.decimal_comma):
@@ -596,8 +609,8 @@ class _Builder:
                 continue
             below = "–" if st["below"] is None else \
                 f"{st['below']} ({cmp.pct_text(st['below_pct'], self.o.decimal_comma)}%)"
-            rows.append([f"S{i} – {sc.label}", str(sc.n_surfaces or "–"), str(st["n"]), self.n(st["fs_min"], 3),
-                         self.n(st["p10"], 3), self.n(st["median"], 3), below, self.n(st["balance_min"], 1)])
+            rows.append([f"S{i} – {sc.label}", str(sc.n_surfaces or "–"), str(st["n"]), self.fs(st["fs_min"]),
+                         self.fs(st["p10"]), self.fs(st["median"]), below, self.n(st["balance_min"], 1)])
         self.table([tr("Scenario"), tr("Generate (report)"), tr("In fregs.tmp"), "Fs min", tr("Fs 10° perc."),
                     tr("Fs mediano"), tr("Fs < Fs rif."), tr("Bilancio min (kN/m)")], rows,
                    tr("Superfici registrate da SSAP nel file fregs.tmp"),
@@ -622,7 +635,7 @@ class _Builder:
         rows = []
         for i, sc in enumerate(self.scs, 1):
             m = sc.slide_metrics()
-            rows.append([f"S{i} – {sc.label}", self.n(sc.fs_min, 3), self.n(m["weight"], 1), self.n(m["area"], 2),
+            rows.append([f"S{i} – {sc.label}", self.fs(sc.fs_min), self.n(m["weight"], 1), self.n(m["area"], 2),
                          self.n(m["length"], 2), self.n(m["depth"], 2),
                          f"{self.n(m['x_min'], 1)} … {self.n(m['x_max'], 1)}" if m["x_min"] is not None else "–"])
         self.table([tr("Scenario"), tr("Fs min"), tr("Peso W (kN/m)"), tr("Area (m²)"), tr("Lunghezza (m)"),
@@ -733,7 +746,7 @@ class _Builder:
                 continue
             diffs = cmp.differences(self.ref, sc, self.o.decimal_comma)
             p = self.para(tr("S{i} – {label}  (Fs = {fs}; rif. {fs_ref})").format(
-                i=i, label=sc.label, fs=self.n(sc.fs_min, 3), fs_ref=self.n(self.ref.fs_min, 3)),
+                i=i, label=sc.label, fs=self.fs(sc.fs_min), fs_ref=self.fs(self.ref.fs_min)),
                 bold=True, after=2)
             p.paragraph_format.keep_with_next = True
             if diffs:
@@ -832,6 +845,14 @@ class _Builder:
         return (self.o.fs_map_delta and self.ref.fsmap_grid is not None
                 and any(sc.fsmap_grid is not None for sc in self.scs if sc is not self.ref))
 
+    def _num_list(self, vals):
+        return "; ".join(self._lim_text(v) for v in vals)
+
+    def _lim_text(self, v):
+        """Valore della scala ΔFs senza zeri inutili (5 e non 5,00), con il separatore del report."""
+        t = f"{v:g}"
+        return t.replace(".", ",") if self.o.decimal_comma else t
+
     def fsmap_delta_block(self):
         """Mappe ΔFs locale (scenario − riferimento) per gli scenari con mappa confrontabile."""
         ref_i = self.scs.index(self.ref) + 1
@@ -847,23 +868,99 @@ class _Builder:
                      "quelle in cui è maggiore; i valori sopra 10 sono limitati a 10 come nella scala di SSAP. "
                      "Il confronto è possibile solo fra mappe dello stesso tipo, con lo stesso quantile e sulla "
                      "stessa griglia.").format(r=ref_i, ref=self.ref.label), size=9.5)
+        q = self.ref.fsmap_quantile
+        if q is not None:
+            self.para(tr("Che cosa rappresenta il valore di una cella. Ogni cella della mappa di SSAP riassume tutti i "
+                         "valori di Fs locale registrati nella cella dalle superfici generate che la attraversano "
+                         "(nella mappa LEM ogni superficie porta il proprio Fs globale). SSAP rappresenta il quantile "
+                         "{q} di questi valori, cioè il valore sotto il quale cade una frazione {q} dei valori registrati "
+                         "nella cella ({qp} su 100; Manuale SSAP, p. 228): con il quantile {q} il valore della cella è vicino al "
+                         "più basso dei valori registrati.").format(
+                          q=self._lim_text(q), qp=self._lim_text(round(q * 100, 4))), size=9.5)
+        self.para(tr("Numero di superfici per cella e rumore della ricerca casuale. Il numero di valori registrati in "
+                     "una cella dipende da quante superfici generate la attraversano e cambia molto da zona a zona: è "
+                     "alto vicino alla zona critica, dove la ricerca di SSAP concentra le superfici, e basso in "
+                     "profondità e ai margini della zona esplorata, dove una cella può essere attraversata da poche "
+                     "superfici o da una sola. Con pochi valori il quantile coincide di fatto con il valore più basso "
+                     "fra quelli registrati, e questo valore tende a scendere quando le superfici che attraversano la "
+                     "cella aumentano. Poiché la ricerca delle superfici è casuale e in ogni scenario si concentra "
+                     "attorno alla zona critica di quello scenario, la stessa cella può essere attraversata da un "
+                     "numero di superfici molto diverso nei due scenari. Ne derivano due effetti, indipendenti dalle "
+                     "modifiche fra gli scenari: dove lo scenario ha molte più superfici del riferimento la "
+                     "differenza tende a essere negativa (rossa); dove entrambe le mappe hanno poche superfici la "
+                     "differenza può cambiare segno da una cella all'altra (rumore). Le differenze estese e vicine "
+                     "alla modifica introdotta o alle superfici a Fs minimo sono quelle che si leggono con maggiore "
+                     "sicurezza."), size=9.5)
+        mode = self.o.fs_map_delta_scale if self.o.fs_map_delta_scale in ("common", "single", "both") else "common"
+        lim = charts.fsmap_delta_common_limit(self.scs, self.ref) if mode != "single" else None
+        if mode == "single" or lim is None:
+            self.para(tr("Scala dei colori adattata a ciascuna mappa (±98° percentile delle differenze): i colori "
+                         "di mappe diverse non sono confrontabili fra loro; leggere sempre il valore della scala."),
+                      size=9.5)
+        elif mode == "common":
+            self.para(tr("Scala dei colori comune a tutte le mappe, ±{l}: lo stesso colore indica la stessa "
+                         "differenza di Fs locale in tutti gli scenari.").format(l=self._lim_text(lim)), size=9.5)
+        else:
+            self.para(tr("Per ogni scenario sono riportate due mappe: con la scala comune a tutte le mappe (±{l}), "
+                         "per confrontare gli scenari fra loro, e con la scala adattata alla singola mappa, che "
+                         "mette in evidenza le differenze minori.").format(l=self._lim_text(lim)), size=9.5)
+        filt = bool(self.o.fs_map_delta_filter)
+        n_min = max(1, int(self.o.fs_map_delta_min_samples or charts.FSMAP_MIN_SAMPLES))
+        if filt and ok:
+            self.para(tr("Mappe ΔFs filtrate. Per ogni scenario è riportata anche la mappa ΔFs limitata alle celle "
+                         "con almeno {n} campioni in entrambe le mappe, cioè alle celle attraversate da un numero "
+                         "sufficiente di superfici generate; le altre celle restano senza colore. Il numero di "
+                         "campioni di una cella è il numero di valori registrati da SSAP nel file fsmap.tmp che "
+                         "cadono nella cella (elaborazione dello Scenario Manager: il contenuto del file non è "
+                         "documentato nel manuale di SSAP). La soglia di {n} campioni è scelta dall'utente e non "
+                         "viene da SSAP: il filtro riduce il rumore della ricerca casuale ma non lo elimina, e lascia "
+                         "fuori una parte del pendio. La scala dei colori è la stessa della mappa completa.").format(
+                n=n_min), size=9.5)
+        no_filter = []
         for i, sc, _w in ok:
             self.progress(None, tr("Mappa ΔFs S{i}").format(i=i))
-            self.figure(charts.fs_local_delta(sc, self.ref, self.png(f"fsmap_delta_{i}.png"),
-                                              tr("S{i} − S{r}: differenza del Fs locale").format(i=i, r=ref_i)),
-                        tr("S{i} – differenza del Fs locale rispetto al riferimento S{r} ({tipo}, quantile {q})")
-                        .format(i=i, r=ref_i, tipo=sc.fsmap_type, q=sc.fsmap_quantile))
+            cap = tr("S{i} – differenza del Fs locale rispetto al riferimento S{r} ({tipo}, quantile {q})").format(
+                i=i, r=ref_i, tipo=sc.fsmap_type, q=sc.fsmap_quantile)
+            title = tr("S{i} − S{r}: differenza del Fs locale").format(i=i, r=ref_i)
+            if mode != "single" and lim is not None:
+                self.figure(charts.fs_local_delta(sc, self.ref, self.png(f"fsmap_delta_{i}.png"), title,
+                                                  lim=lim, common=True),
+                            cap + (" – " + tr("scala comune") if mode == "both" else ""))
+            if mode != "common" or lim is None:
+                self.figure(charts.fs_local_delta(sc, self.ref, self.png(f"fsmap_delta_{i}_single.png"), title),
+                            cap + (" – " + tr("scala adattata alla mappa") if mode == "both" else ""))
+            if filt:
+                self.progress(None, tr("Campioni per cella S{i} (fsmap.tmp)").format(i=i))
+                why = charts.fsmap_samples_why(sc, self.ref)
+                if why:
+                    no_filter.append((i, sc, why))
+                    continue
+                common = mode != "single" and lim is not None
+                self.figure(charts.fs_local_delta(
+                    sc, self.ref, self.png(f"fsmap_delta_{i}_min{n_min}.png"),
+                    tr("S{i} − S{r}: differenza del Fs locale, celle con almeno {n} campioni").format(
+                        i=i, r=ref_i, n=n_min),
+                    lim=lim if common else None, common=common, min_samples=n_min),
+                    cap + " – " + tr("solo celle con almeno {n} campioni in entrambe le mappe").format(n=n_min))
         if ok:
             rows = []
             for i, sc, _w in ok:
-                c = charts.fsmap_delta_counts(sc, self.ref)
+                c = charts.fsmap_delta_counts(sc, self.ref, n_min if filt else None)
                 pc = lambda k: f"{c[k]} ({cmp.pct_text(c[k] / c['compared'] * 100 if c['compared'] else None, self.o.decimal_comma)}%)"
-                rows.append([f"S{i} − S{ref_i}", str(c["compared"]), pc("sat_any"), pc("sat_both"), pc("filled"),
-                             str(c["excluded"])])
-            self.table([tr("Mappa"), tr("Celle confrontate"), tr("Saturate (> 10) in almeno una mappa"),
-                        tr("Saturate in entrambe (ΔFs = 0)"), tr("Con valore stimato dal programma"),
-                        tr("Escluse (valore in una sola mappa)")], rows,
-                       tr("Trattamento dei dati delle mappe ΔFs"), widths=[2.4, 2.4, 3.2, 3.0, 3.0, 3.0], size=8)
+                row = [f"S{i} − S{ref_i}", str(c["compared"]), pc("sat_any"), pc("sat_both"), pc("filled"),
+                       str(c["excluded"])]
+                if filt:
+                    row.append(pc("few") if c.get("few") is not None else "–")
+                rows.append(row)
+            head = [tr("Mappa"), tr("Celle confrontate"), tr("Saturate (> 10) in almeno una mappa"),
+                    tr("Saturate in entrambe (ΔFs = 0)"), tr("Con valore stimato dal programma"),
+                    tr("Escluse (valore in una sola mappa)")]
+            widths = [2.4, 2.4, 3.2, 3.0, 3.0, 3.0]
+            if filt:
+                head.append(tr("Con meno di {n} campioni in almeno una mappa (escluse dalla mappa filtrata)").format(
+                    n=n_min))
+                widths = [2.0, 2.0, 2.6, 2.5, 2.5, 2.4, 2.8]
+            self.table(head, rows, tr("Trattamento dei dati delle mappe ΔFs"), widths=widths, size=8)
             self.para(tr("Elaborazione dello Scenario Manager. Saturate: celle con Fs locale maggiore di 10 (anche il "
                          "valore 50 che SSAP scrive dove non c'è rottura), limitato a 10 come nella scala di SSAP; "
                          "se la cella è saturata in entrambe le mappe la differenza vale 0 anche quando i valori "
@@ -872,6 +969,9 @@ class _Builder:
                       italic=True, size=8.5)
         for i, sc, why in skipped:
             self.bullet(tr("S{i} – {label}: mappa ΔFs non calcolata ({motivo}).").format(
+                i=i, label=sc.label, motivo=why))
+        for i, sc, why in no_filter:
+            self.bullet(tr("S{i} – {label}: mappa ΔFs filtrata non calcolata ({motivo}).").format(
                 i=i, label=sc.label, motivo=why))
 
     def _forces_on(self):
@@ -969,8 +1069,8 @@ class _Builder:
                 ["Kh / Kv", f"{self.n(sc.kh, 4)} / {self.n(sc.kv, 4)}"],
                 ["Riduzione NTC2018/EC7", sc.ntc_label()],
                 ["Falda", self.water_text(sc)],
-                ["Fs minimo (LEM)", self.n(sc.fs_min, 4)], ["λ", self.n(sc.lambda_min, 4)],
-                ["Fs minimo (SRM)", self.n(sc.fs_srm, 4)],
+                ["Fs minimo (LEM)", self.fs(sc.fs_min)], ["λ", self.n(sc.lambda_min, 4)],
+                ["Fs minimo (SRM)", self.fs(sc.fs_srm)],
                 ["Esito analisi", tv(sc.outcome) or "–"],
             ]
             if sc.has_reinforcement:
@@ -1010,7 +1110,7 @@ class _Builder:
                 rows = []
                 for s in sc.slips:
                     xs = [p[0] for p in s.points]
-                    rows.append([str(s.n), self.n(s.fs, 4), self.n(s.lam, 4),
+                    rows.append([str(s.n), self.fs(s.fs), self.n(s.lam, 4),
                                  self.n(min(xs), 2), self.n(max(xs), 2), str(len(s.points))])
                 self.table(["N.", "Fs", "λ", tr("X iniziale (m)"), tr("X finale (m)"), tr("Nodi")], rows,
                            tr("S{i} – le 10 superfici con Fs minore").format(i=i),
@@ -1018,7 +1118,7 @@ class _Builder:
             if self.o.include_deficit and sc.deficit is not None:
                 rows, fills = [], {}
                 for ri, r in enumerate(sc.deficit.itertuples()):
-                    rows.append([str(r.n), self.n(r.fs, 3), self.n(r.ftr, 1), self.n(r.fta, 1),
+                    rows.append([str(r.n), self.fs(r.fs), self.n(r.ftr, 1), self.n(r.fta, 1),
                                  self.n(r.bilancio, 1), tv(r.esito)])
                     fills[(ri, 5)] = OK_FILL if r.esito.lower().startswith("surplus") else KO_FILL
                 self.table(["N.", "Fs", "FTR (kN/m)", "FTA (kN/m)", tr("Bilancio (kN/m)"), tr("Esito")], rows,
@@ -1051,9 +1151,16 @@ class _Builder:
                 self.progress(None, tr("Mappa Fs locale S{i}").format(i=i))
                 self.figure(charts.fs_local_map(sc, self.png(f"fsmap_{i}.png"), f"S{i} – {sc.label}"),
                             tr("S{i} – mappa {tipo} locale ridisegnata dai dati di SSAP (fsmap_final.tmp; ultima "
-                               "mappa calcolata: {metodo}, quantile {q}; scala e colori come in SSAP)").format(
+                               "mappa calcolata: {metodo}, quantile {q}; scala e colori di SSAP, schiariti)").format(
                                 i=i, tipo="OSR" if sc.fsmap_type == "OSR" else tr("del Fs"),
                                 metodo=sc.fsmap_method or sc.fsmap_type, q=sc.fsmap_quantile))
+            if self.o.fs_map_contours and sc.fsmap_grid is not None:
+                self.figure(charts.fs_local_contours(sc, self.png(f"fsmap_iso_{i}.png"), f"S{i} – {sc.label}"),
+                            tr("S{i} – mappa {tipo} locale a curve di livello, dai dati di SSAP (fsmap_final.tmp; "
+                               "{metodo}, quantile {q}; curve ai valori fissi {liv}, uguali in tutti gli scenari)").format(
+                                i=i, tipo="OSR" if sc.fsmap_type == "OSR" else tr("del Fs"),
+                                metodo=sc.fsmap_method or sc.fsmap_type, q=sc.fsmap_quantile,
+                                liv=self._num_list(charts.FSMAP_ISO_LEVELS)))
             maps = [(k, sc.fs_maps[k]) for k in self.o.fs_maps if k in sc.fs_maps]
             if maps:
                 self.maps_grid(sc, i, maps)
@@ -1145,7 +1252,8 @@ class _Builder:
             row = [self.n(h, 2)]
             for k in keys:
                 e = env[["H", k]].dropna()
-                row.append(self.n(float(np.interp(h, e["H"], e[k])), 3 if k in ("alphaM", "Fs") else 1))
+                v = float(np.interp(h, e["H"], e[k]))
+                row.append(self.fs(v) if k == "Fs" else self.n(v, 3 if k == "alphaM" else 1))
             rows.append(row)
         head = ["H (m)"] + [tr(PILE_QUANTITIES[k][2]) for k in keys]
         w = 17.0 / len(head)
@@ -1435,7 +1543,10 @@ def build_report(scenarios, opts: ReportOptions, out_docx: str, progress=None) -
         raise ValueError(tr("Nessuno scenario selezionato"))
     progress = progress or (lambda pct, msg: None)
     wd = tempfile.mkdtemp(prefix="ssap_report_")
+    fs_format = dict(cmp.FS_FORMAT)   # i decimali dei Fs valgono per questo report; poi si ripristinano
     try:
+        cmp.set_fs_format(getattr(opts, "fs_decimals", cmp.FS_DECIMALS_DEFAULT),
+                          getattr(opts, "fs_rounding", "round"))
         with i18n.language(getattr(opts, "language", "it") or "it"):
             _Builder(scenarios, opts, wd, progress).build(out_docx)
         base = os.path.splitext(out_docx)[0]
@@ -1450,4 +1561,5 @@ def build_report(scenarios, opts: ReportOptions, out_docx: str, progress=None) -
         res = {k: (v if v and os.path.isfile(v) else None) for k, v in out.items()}
         return {"docx": out_docx, **res, "messages": msgs}
     finally:
+        cmp.FS_FORMAT.update(fs_format)
         shutil.rmtree(wd, ignore_errors=True)
