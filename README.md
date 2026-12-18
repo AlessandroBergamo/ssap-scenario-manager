@@ -34,8 +34,8 @@ Istruzioni complete nel manuale e in `SSAP Scenario Manager/LEGGIMI.md`.
 - **Decimali dei fattori di sicurezza** (da 1 a 4) arrotondati o approssimati per difetto, in report,
   grafici e tabella di riepilogo.
 
-Il manuale utente non descrive ancora la mappa ΔFs filtrata e i decimali dei fattori di sicurezza:
-vedere `SSAP Scenario Manager/LEGGIMI.md`.
+Il manuale utente (dicembre 2026) descrive tutte queste funzioni: mappa ΔFs filtrata nel par. 6.7,
+campioni per cella nel par. 4.2, decimali dei fattori di sicurezza nel par. 4.5.
 
 ## Stato
 
